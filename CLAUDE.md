@@ -61,10 +61,20 @@ frontend/src/
 - `cef-build` bundles to `dist/index.js`. Start locally with `node dist/index.js --local` (port 8888).
 - An input parser that returns a `Response` stops the request. Use this for 400 errors.
 - Allowed CORS methods are OPTIONS, GET, POST, PUT, DELETE. Do not use PATCH.
-- The framework adds built-in routes that need no login: `/doc`, `/doc/spec`, `/context`, `/dependencies`, `/info`, `/parameter-store/flush`, `/parameter-store/reload`. Our entry point must authenticate BEFORE running any handler, so these are protected too. The only public route is `POST /auth/login`.
+- The framework adds built-in routes that need no login: `/doc`, `/doc/spec`, `/context`, `/dependencies`, `/info`, `/parameter-store/flush`, `/parameter-store/reload`. Our entry point must authenticate BEFORE running any handler, so these are protected too. The public routes are `POST /auth/login` and `POST /auth/logout`.
 - The generated entry point returns raw errors with status 500. Replace this: map AppError to its status, log unknown errors, and return a generic message.
 - The bundler does not emit decorator metadata. Every TypeORM column needs an explicit type, for example `@Column({ type: "varchar" })`. `@Column()` alone crashes at startup.
 - Create one TypeORM DataSource and reuse it between calls, as a warm Lambda would.
+
+## Authentication
+The JWT is stored in an HttpOnly cookie, not in localStorage, so a script injected into the page cannot read it. The cost is that we need CSRF protection.
+- Cookie: HttpOnly; Secure; SameSite=Strict; Path=/, same lifetime as the JWT. Secure is controlled by COOKIE_SECURE: true by default, false only for local HTTP.
+- Never return the token in a response body or store it in the frontend.
+- CSRF: every POST, PUT and DELETE, including login, needs the header X-Requested-With: XMLHttpRequest. Otherwise 403. Axios sends it by default.
+- On the CEF local server event.cookies is empty. Read cookies in one helper: event.cookies if it has values, otherwise parse event.headers.cookie.
+- The CEF local server does not URL-decode query values. Decode them in the input parser.
+- The app calls GET /auth/me on page load. On 401 it goes to login.
+- Logout clears the cookie. The JWT stays valid until it expires, so keep it short (known limitation).
 
 ## Data model
 - `users`: id, name, email (unique), password_hash, role (REQUESTER | VALIDATOR), annual_allowance
@@ -94,6 +104,7 @@ Status codes: 400 invalid input, 401 not logged in, 403 wrong role or not the ow
 | Method | Path | Who |
 |---|---|---|
 | POST | /auth/login | public |
+| POST | /auth/logout | public |
 | GET | /auth/me | any user |
 | GET | /requests/mine | requester |
 | POST | /requests | requester |
