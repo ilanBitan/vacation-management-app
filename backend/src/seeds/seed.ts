@@ -18,10 +18,10 @@ export async function seedDatabase(): Promise<User[]> {
   const dataSource = await initializeDataSource();
   const repository = dataSource.getRepository(User);
 
-  const passwordHash = await hashPassword("Demo1234!");
   const seeded: User[] = [];
 
   for (const demoUser of demoUsers) {
+    const passwordHash = await hashPassword("Demo1234!");
     let user = await repository.findOneBy({ email: demoUser.email });
     if (!user) {
       user = repository.create({

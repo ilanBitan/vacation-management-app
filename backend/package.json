@@ -2,16 +2,19 @@
   "name": "vacation-management-backend",
   "private": true,
   "version": "0.1.0",
-  "type": "module",
   "scripts": {
     "dev": "npm run build && node dist/index.js --local",
     "build": "cef-build",
-    "migrate": "typeorm migration:run -d src/data-source.ts",
-    "migrate:revert": "typeorm migration:revert -d src/data-source.ts",
+    "migrate": "tsx ./node_modules/typeorm/cli.js migration:run -d src/data-source-cli.mts",
+    "migrate:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/data-source-cli.mts",
+    "migrate:test": "tsx ./node_modules/typeorm/cli.js migration:run -d src/data-source-test-cli.mts",
+    "migrate:test:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/data-source-test-cli.mts",
     "seed": "tsx src/seeds/seed.ts",
     "test": "vitest run",
+    "test:unit": "vitest run test/password.test.ts test/authGate.test.ts",
     "lint": "eslint src test",
-    "format": "prettier --write \"src/**/*.ts\" \"src/**/*.yaml\" \"test/**/*.ts\" \"*.json\"",
+    "format": "prettier --write \"src/**/*.ts\" \"!src/generated/**\" \"src/**/*.yaml\" \"test/**/*.ts\" \"*.json\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"!src/generated/**\" \"src/**/*.yaml\" \"test/**/*.ts\" \"*.json\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -22,16 +25,15 @@
     "typeorm": "^0.3.28"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^22.15.3",
     "@types/pg": "^8.15.4",
-    "@typescript-eslint/eslint-plugin": "^8.50.0",
-    "@typescript-eslint/parser": "^8.50.0",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.7.4",
-    "ts-node": "^10.9.2",
     "tsx": "^4.21.0",
+    "typescript-eslint": "^8.77.0",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.16"
+    "vitest": "^5.1.2"
   }
 }

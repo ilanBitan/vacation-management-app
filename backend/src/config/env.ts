@@ -6,7 +6,6 @@ const requiredVariables = [
   "DB_USER",
   "DB_PASSWORD",
   "DB_NAME",
-  "TEST_DB_NAME",
   "APP_TIMEZONE",
 ] as const;
 
@@ -16,18 +15,10 @@ export type Environment = {
   DB_USER: string;
   DB_PASSWORD: string;
   DB_NAME: string;
-  TEST_DB_NAME: string;
   APP_TIMEZONE: string;
 };
 
 export function validateStartupEnvironment(): Environment {
-  for (const name of requiredVariables) {
-    const value = process.env[name]?.trim();
-    if (!value) {
-      throw new Error(`Missing required environment variable: ${name}`);
-    }
-  }
-
   const readRequired = (name: (typeof requiredVariables)[number]): string => {
     const value = process.env[name]?.trim();
     if (!value) {
@@ -35,6 +26,10 @@ export function validateStartupEnvironment(): Environment {
     }
     return value;
   };
+
+  for (const name of requiredVariables) {
+    readRequired(name);
+  }
 
   const dbPort = readRequired("DB_PORT");
   const port = Number(dbPort);
@@ -48,9 +43,19 @@ export function validateStartupEnvironment(): Environment {
     DB_USER: readRequired("DB_USER"),
     DB_PASSWORD: readRequired("DB_PASSWORD"),
     DB_NAME: readRequired("DB_NAME"),
-    TEST_DB_NAME: readRequired("TEST_DB_NAME"),
     APP_TIMEZONE: readRequired("APP_TIMEZONE"),
   };
+}
+
+export function validateTestEnvironment(): Environment & {
+  TEST_DB_NAME: string;
+} {
+  const startup = validateStartupEnvironment();
+  const testDatabaseName = process.env.TEST_DB_NAME?.trim();
+  if (!testDatabaseName) {
+    throw new Error("Missing required environment variable: TEST_DB_NAME");
+  }
+  return { ...startup, TEST_DB_NAME: testDatabaseName };
 }
 
 export function assertTestDatabaseName(databaseName: string): void {
