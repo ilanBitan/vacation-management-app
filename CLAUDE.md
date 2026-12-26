@@ -132,3 +132,20 @@ Status colors: green for approved, orange for pending, red for rejected. Always 
 7. Calendar: month view, navigation, today, details, approve and reject. Week view last.
 8. The five extra features, one commit each.
 9. README and a full run from a clean clone.
+
+## Quality bar
+Code
+- TypeScript strict in both projects. No `any` unless a comment explains why.
+- Dependencies go one way: handlers -> services -> rules and repositories. Rules import nothing from the other layers. Handlers never touch TypeORM.
+- One clear responsibility per file. Names explain the code; comments explain why, not what.
+- No dead code, no copy-paste, no abstraction that is used only once without a reason.
+- ESLint, Prettier and `tsc --noEmit` pass before a step is done.
+
+Tests must be able to fail
+- Write the test from the rule in this file, not from the code.
+- Check exact results: status code, error code and the row in the database. "It did not throw" is not enough.
+- Test the edges: same day, today, yesterday, adjacent vacations, one shared day, month boundary.
+- Do not mock the thing being tested. Integration tests use the real test database.
+- Never weaken, skip or delete a test to make it pass. Fix the code, or tell me the test is wrong.
+- After writing tests for a rule, break the rule on purpose, confirm the right test fails, then restore it. Show both outputs in the report.
+- Tests refuse to run if the database name does not end with `_test`.
