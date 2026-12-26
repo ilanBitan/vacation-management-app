@@ -1,0 +1,134 @@
+# Vacation Management App
+
+Home assignment for a Full Stack Engineer role. The author must be able to explain every file and make a live change in a 45-minute interview, so prefer simple, readable code over clever code.
+
+## How to work with me
+- Work on ONE phase at a time (see Phases). Stop at the end of each phase and wait.
+- Before coding a phase, list the files you will create or change and why.
+- After each phase: run the tests, tell me what passed or failed, explain the main decisions in simple English, and suggest a commit message. I commit myself.
+- Do not add libraries or features that are not in this file without asking.
+- If you are unsure how `commoneventframework` behaves, read its source in `node_modules/commoneventframework/src`. Do not guess.
+- When I correct you or reject your approach, add a line to `AI_NOTES.md` (what you proposed, what was wrong, what we did). Only record things that really happened.
+
+## Hard constraints from the assignment
+- Frontend: Vue 3, Vue Router, Pinia, Axios, shadcn-vue, Tailwind CSS.
+- Backend: Node.js with the npm package `commoneventframework` (CEF). NO Express.
+- Database: PostgreSQL with TypeORM.
+- NO Docker. NO Command pattern: no Command classes, command handlers, command bus or CQRS.
+- `/backend` and `/frontend` each have their own package.json and start on their own.
+
+## Architecture
+Browser -> Vue app -> Axios -> Vite dev proxy (`/api`) -> CEF local server -> handler -> service -> repository (TypeORM) -> PostgreSQL
+
+The service calls pure rule functions before saving, and publishes a domain event after the transaction commits.
+
+```
+backend/src/
+  index.ts        entry point: build event, authenticate, check role, run handler, map errors
+  root.yaml       routes (OpenAPI + x-handler + x-inputParser)
+  generated/      created by cef-gen-handlers, never edited by hand
+  handlers/       thin: read input, call a service, return a result
+  services/       use cases: load data, check rules, save in a transaction, publish an event
+  rules/          business rules as pure functions: no HTTP, no database, no reading the clock
+  repositories/   thin wrappers for real queries only (overlap, calendar range, filtered list)
+  events/         small typed publisher and its subscribers
+  entities/       TypeORM entities
+  migrations/     schema and constraints
+  auth/           JWT and password hashing
+  errors/         AppError with status and code
+  seeds/          demo users and requests
+backend/test/     unit and integration tests
+frontend/src/
+  api/            one Axios instance and typed API functions
+  stores/         Pinia stores
+  router/         routes and guards
+  pages/          Login, MyRequests, Review, Calendar
+  components/     shared components; ui/ holds shadcn-vue
+```
+
+## Domain events
+- Do not confuse these with CEF. CEF turns AWS events (HTTP, SQS, S3) into one CommonEvent and routes it to a handler. Domain events are our own design choice inside the services.
+- Do not write our own HTTP server or router. CEF does that job.
+- Events describe something that already happened: `RequestCreated`, `RequestApproved`, `RequestRejected`. They are facts, not commands.
+- Publish only after the transaction commits. Await the subscribers, because Lambda can freeze the process once the response is returned. A failed subscriber is logged and does not fail the request.
+- Notifications are created by a subscriber.
+- History is NOT created by a subscriber. The service writes it in the same transaction as the change, so an approval can never exist without its history row.
+
+## CEF facts (checked against version 1.0.21)
+- Pin the exact version: `"commoneventframework": "1.0.21"`.
+- Routes live in `src/root.yaml`. Path params use `:id`, not `{id}`.
+- After changing routes run `cef-gen-handlers`; `cef-build` also does it.
+- `cef-build` bundles to `dist/index.js`. Start locally with `node dist/index.js --local` (port 8888).
+- An input parser that returns a `Response` stops the request. Use this for 400 errors.
+- Allowed CORS methods are OPTIONS, GET, POST, PUT, DELETE. Do not use PATCH.
+- The framework adds built-in routes that need no login: `/doc`, `/doc/spec`, `/context`, `/dependencies`, `/info`, `/parameter-store/flush`, `/parameter-store/reload`. Our entry point must authenticate BEFORE running any handler, so these are protected too. The only public route is `POST /auth/login`.
+- The generated entry point returns raw errors with status 500. Replace this: map AppError to its status, log unknown errors, and return a generic message.
+- The bundler does not emit decorator metadata. Every TypeORM column needs an explicit type, for example `@Column({ type: "varchar" })`. `@Column()` alone crashes at startup.
+- Create one TypeORM DataSource and reuse it between calls, as a warm Lambda would.
+
+## Data model
+- `users`: id, name, email (unique), password_hash, role (REQUESTER | VALIDATOR), annual_allowance
+- `vacation_requests`: id, user_id, start_date (date), end_date (date), reason (nullable), status (PENDING | APPROVED | REJECTED | CANCELLED), decision_comment, decided_by, decided_at, created_at, updated_at
+- `request_history`: id, request_id, actor_id, action, details (jsonb), created_at
+- `notifications`: id, user_id, request_id, message, read_at, created_at
+
+Dates are plain `YYYY-MM-DD` strings everywhere. Do not convert them to JavaScript Date with a timezone. "Today" is calculated in one helper, using the `APP_TIMEZONE` setting.
+
+Use migrations, never `synchronize: true`. Database constraints back up the service:
+- CHECK `end_date >= start_date`
+- An exclusion constraint on `user_id` and `daterange(start_date, end_date, '[]')` for PENDING and APPROVED rows (needs the `btree_gist` extension). It stops two simultaneous requests from creating an overlap.
+
+## Business rules
+1. End date is on or after start date. A one-day vacation is allowed.
+2. No overlapping requests for the same user. PENDING and APPROVED block; REJECTED and CANCELLED do not.
+3. Start date cannot be in the past. Today is allowed.
+4. Only the owner can edit or cancel, and only while PENDING.
+5. A rejection needs a non-empty comment.
+6. Only validators approve or reject, and only PENDING requests.
+
+Approve and reject must update with `WHERE status = 'PENDING'`, so two validators cannot both decide the same request.
+
+Status codes: 400 invalid input, 401 not logged in, 403 wrong role or not the owner, 404 not found, 409 overlap or no longer pending.
+
+## API
+| Method | Path | Who |
+|---|---|---|
+| POST | /auth/login | public |
+| GET | /auth/me | any user |
+| GET | /requests/mine | requester |
+| POST | /requests | requester |
+| PUT | /requests/:id | owner |
+| POST | /requests/:id/cancel | owner |
+| GET | /requests?status=&userId=&page=&pageSize= | validator |
+| POST | /requests/:id/approve | validator |
+| POST | /requests/:id/reject | validator |
+| GET | /users | validator |
+| GET | /calendar?from=&to= | any user |
+
+The calendar endpoint returns every PENDING or APPROVED request that touches the range, including ones that start before it or end after it. It does not return the private reason to other requesters.
+
+## Our five extra features
+1. **Team capacity warning**: shows how many teammates are away on the chosen dates, warns above a limit, and suggests nearby dates with fewer people away.
+2. **Vacation balance**: allowance, used, pending and remaining working days per year. Working days follow a `WEEKEND_DAYS` setting. Public holidays are not counted (known limitation).
+3. **Request history**: a timeline of who did what and when. Written in the same transaction as the change.
+4. **In-app notifications**: the requester is told about a decision, validators about a new request. Created by domain event subscribers.
+5. **Calendar export (.ics)**: download an approved vacation for Google Calendar or Outlook. The end date is exclusive in the file format, so add one day.
+
+## UI
+Status colors: green for approved, orange for pending, red for rejected. Always show the status as text or an icon too, not color alone. Rejected requests never appear in the calendar.
+
+## Tests
+- Vitest. Every business rule has tests for the allowed case and the refused case. Rules in `rules/` are tested without a server or database; "today" is passed in as a parameter.
+- Integration tests call the exported CEF `handler` with a real PostgreSQL test database.
+- Also cover: no token, wrong role, two overlapping requests at the same time, two validators deciding at the same time, a vacation that crosses a month boundary.
+
+## Phases
+1. Backend skeleton: CEF, config, TypeORM connection, migrations, seed (3 requesters, 1 validator).
+2. Login, JWT, roles, error handling, and their tests.
+3. Requests and business rules, and their tests.
+4. Validator list with filters and pagination, approve and reject, calendar endpoint, and tests.
+5. Frontend skeleton: Vite proxy, login, router guards, Axios, layout.
+6. Requester and validator pages.
+7. Calendar: month view, navigation, today, details, approve and reject. Week view last.
+8. The five extra features, one commit each.
+9. README and a full run from a clean clone.
