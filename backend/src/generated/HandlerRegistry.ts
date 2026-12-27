@@ -3,6 +3,7 @@
 import { registerHandlerRefs } from "commoneventframework";
 
 import * as __cef_handlers_auth from "../handlers/auth";
+import * as __cef_handlers_requests from "../handlers/requests";
 
 export class HandlerRegistry {
 	static register(): void {
@@ -11,6 +12,9 @@ export class HandlerRegistry {
 			"handlers/auth#logout": __cef_handlers_auth.logout,
 			"handlers/auth#me": __cef_handlers_auth.me,
 			"handlers/auth#parseLoginInput": __cef_handlers_auth.parseLoginInput,
+			"handlers/requests#create": __cef_handlers_requests.create,
+			"handlers/requests#mine": __cef_handlers_requests.mine,
+			"handlers/requests#parseCreateInput": __cef_handlers_requests.parseCreateInput,
 		});
 	}
 }

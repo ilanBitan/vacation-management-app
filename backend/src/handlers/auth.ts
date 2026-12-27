@@ -5,6 +5,7 @@ import { login as loginUser } from "../services/authService.js";
 import type { User } from "../entities/User.js";
 import { authCookie, clearedAuthCookie } from "../auth/cookies.js";
 import { createAuthToken } from "../auth/jwt.js";
+import { invalidInput, readJsonObject } from "./input.js";
 
 export type LoginInput = {
   email: string;
@@ -19,45 +20,19 @@ export type PublicUser = {
   annualAllowance: number;
 };
 
-function invalidLoginInput(): Response {
-  return new Response(400, {
-    error: {
-      code: "INVALID_INPUT",
-      message: "Email and password are required",
-    },
-  });
-}
-
 export function parseLoginInput(event: CommonEvent): LoginInput | Response {
-  if (typeof event.body !== "string") {
-    return invalidLoginInput();
-  }
-
-  let body: unknown;
-  try {
-    body = JSON.parse(event.body);
-  } catch {
-    return invalidLoginInput();
-  }
+  const { email, password } = readJsonObject(event) ?? {};
 
   if (
-    typeof body !== "object" ||
-    body === null ||
-    Array.isArray(body) ||
-    !("email" in body) ||
-    !("password" in body) ||
-    typeof body.email !== "string" ||
-    typeof body.password !== "string" ||
-    !body.email.trim() ||
-    !body.password
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !email.trim() ||
+    !password
   ) {
-    return invalidLoginInput();
+    return invalidInput("Email and password are required");
   }
 
-  return {
-    email: body.email.trim().toLowerCase(),
-    password: body.password,
-  };
+  return { email: email.trim().toLowerCase(), password };
 }
 
 function toPublicUser(user: User): PublicUser {

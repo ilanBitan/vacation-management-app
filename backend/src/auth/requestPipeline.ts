@@ -11,7 +11,8 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { authenticateRequest } from "./authenticate.js";
 import { assertCsrfHeader } from "./csrf.js";
-import type { User } from "../entities/User.js";
+import { requireRole } from "./requireRole.js";
+import type { User, UserRole } from "../entities/User.js";
 import { AppError } from "../errors/AppError.js";
 
 type RouteFunction = (
@@ -21,6 +22,11 @@ type RouteFunction = (
 ) => object | Promise<object>;
 
 const publicRoutes = new Set(["POST /auth/login", "POST /auth/logout"]);
+// Routes that are not listed here are open to any logged-in user.
+const routeRoles = new Map<string, UserRole>([
+  ["handlers/requests#create", "REQUESTER"],
+  ["handlers/requests#mine", "REQUESTER"],
+]);
 const publicDocumentationRoutes = new Set(["/doc", "/doc/spec"]);
 
 function rootYamlPath(): string {
@@ -71,6 +77,12 @@ export async function processRequest(
     !publicDocumentationRoutes.has(commonEvent.path)
   ) {
     throw new AppError(404, "NOT_FOUND", "Route not found");
+  }
+
+  // Checked before parsing, so a wrong role gets 403 whatever it sends.
+  const role = routeRoles.get(routeConfig.handler);
+  if (user && role) {
+    requireRole(user, role);
   }
 
   const parser = routeConfig.inputParser

@@ -29,3 +29,22 @@ paths:
       responses:
         "200":
           description: Current user
+  /requests:
+    post:
+      x-handler: handlers/requests#create
+      x-inputParser: handlers/requests#parseCreateInput
+      summary: Create a vacation request (requester)
+      responses:
+        "201":
+          description: Request created with status PENDING
+        "400":
+          description: Invalid input
+        "409":
+          description: Overlaps an existing request
+  /requests/mine:
+    get:
+      x-handler: handlers/requests#mine
+      summary: List the current requester's requests
+      responses:
+        "200":
+          description: Requests, newest start date first

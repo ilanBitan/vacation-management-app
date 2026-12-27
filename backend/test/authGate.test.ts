@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import type { APIGatewayProxyStructuredResultV2 } from "commoneventframework";
 import jwt from "jsonwebtoken";
 import { DataSource } from "typeorm";
-import { handler } from "../src/index.js";
+import { send } from "./http.js";
 import { initializeDataSource } from "../src/data-source.js";
 import { validateTestEnvironment } from "../src/config/env.js";
 import { hashPassword } from "../src/auth/password.js";
@@ -15,44 +14,6 @@ const requesterEmail = "login-test@example.com";
 const requesterPassword = "CorrectPassword123!";
 let dataSource: DataSource;
 let requester: User;
-
-type RequestOptions = {
-  body?: string | null;
-  cookie?: string;
-  cookies?: CommonEvent["cookies"];
-  headers?: CommonEvent["headers"];
-};
-
-function makeEvent(
-  path: string,
-  method: string,
-  options: RequestOptions = {},
-): CommonEvent {
-  return {
-    path,
-    method,
-    body: options.body ?? null,
-    pathParameters: undefined,
-    queryStringParameters: {},
-    headers: {
-      ...(method === "POST" || method === "PUT" || method === "DELETE"
-        ? { "X-Requested-With": "XMLHttpRequest" }
-        : {}),
-      ...(options.cookie ? { cookie: options.cookie } : {}),
-      ...options.headers,
-    },
-    cookies: options.cookies ?? {},
-    version: "commonEvent",
-  };
-}
-
-async function send(
-  path: string,
-  method: string,
-  options: RequestOptions = {},
-): Promise<APIGatewayProxyStructuredResultV2> {
-  return handler(makeEvent(path, method, options));
-}
 
 function cookieHeader(response: APIGatewayProxyStructuredResultV2): string {
   const cookie = response.headers?.["Set-Cookie"];
