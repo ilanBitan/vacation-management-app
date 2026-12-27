@@ -134,7 +134,7 @@ paths:
   /capacity:
     get:
       x-handler: handlers/capacity#show
-      x-inputParser: handlers/capacity#parseCapacityInput
+      x-inputParser: handlers/input#parseRangeInput
       summary: How many teammates are away on the chosen dates (requester)
       responses:
         "200":
@@ -150,3 +150,20 @@ paths:
           description: Busiest day count and the limit
         "404":
           description: Not found
+  /balance:
+    get:
+      x-handler: handlers/balance#show
+      summary: Working days allowed, used, pending and remaining (requester)
+      responses:
+        "200":
+          description: One balance per year
+  /balance/cost:
+    get:
+      x-handler: handlers/balance#cost
+      x-inputParser: handlers/input#parseRangeInput
+      summary: What the chosen dates would cost (requester)
+      responses:
+        "200":
+          description: Working days and remaining balance per year
+        "400":
+          description: Invalid dates

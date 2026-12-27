@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { fetchBalances } from "@/api/balance";
 import { errorMessage } from "@/api/errors";
 import { fetchMyRequests } from "@/api/requests";
-import type { VacationRequest } from "@/api/types";
+import type { Balance, VacationRequest } from "@/api/types";
+import BalanceSummary from "@/components/BalanceSummary.vue";
 import CancelRequestDialog from "@/components/CancelRequestDialog.vue";
+import ErrorMessage from "@/components/ErrorMessage.vue";
 import PageState from "@/components/PageState.vue";
 import RequestFormDialog from "@/components/RequestFormDialog.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
@@ -11,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { formatDateRange } from "@/lib/dates";
 
 const requests = ref<VacationRequest[]>([]);
+const balances = ref<Balance[]>([]);
+const balanceError = ref("");
 const loading = ref(true);
 const error = ref("");
 // null: the form is closed. No request inside: creating a new one.
@@ -29,15 +34,30 @@ async function load() {
   }
 }
 
+// Separate from the list, so a failure here does not hide the requests.
+async function loadBalances() {
+  balanceError.value = "";
+  try {
+    balances.value = await fetchBalances();
+  } catch (cause) {
+    balanceError.value = errorMessage(cause);
+  }
+}
+
+function loadAll() {
+  void load();
+  void loadBalances();
+}
+
 // Also after closing without saving: a refused change can mean the list is
 // out of date, for example when a validator decided the request meanwhile.
 function closeAndReload() {
   form.value = null;
   cancelling.value = null;
-  void load();
+  loadAll();
 }
 
-onMounted(load);
+onMounted(loadAll);
 </script>
 
 <template>
@@ -45,6 +65,9 @@ onMounted(load);
     <h1 class="text-2xl font-semibold">My requests</h1>
     <Button @click="form = {}">New request</Button>
   </div>
+
+  <BalanceSummary v-if="balances.length" :balances="balances" class="pt-4" />
+  <ErrorMessage :message="balanceError" />
 
   <PageState
     :loading="loading"

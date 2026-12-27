@@ -68,3 +68,18 @@ export type TeamLoad = {
 export type Capacity = TeamLoad & {
   suggestions: (DateRange & { away: number })[];
 };
+
+export type Balance = {
+  year: number;
+  allowance: number;
+  used: number;
+  pending: number;
+  remaining: number;
+};
+
+export type YearCost = {
+  year: number;
+  days: number;
+  remaining: number;
+  overBalance: boolean;
+};

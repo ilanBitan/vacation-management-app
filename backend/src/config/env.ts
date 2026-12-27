@@ -1,5 +1,19 @@
 import "dotenv/config";
 
+// In the order of Date.getUTCDay(), so the position is the day number.
+const DAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+function readWeekendDays(): number[] {
+  const value = process.env.WEEKEND_DAYS?.trim() || "FRI,SAT";
+  return value.split(",").map((name) => {
+    const day = DAY_NAMES.indexOf(name.trim().toUpperCase());
+    if (day < 0) {
+      throw new Error("WEEKEND_DAYS must be a list such as FRI,SAT");
+    }
+    return day;
+  });
+}
+
 const requiredVariables = [
   "DB_HOST",
   "DB_PORT",
@@ -22,6 +36,7 @@ export type Environment = {
   JWT_EXPIRES_IN_SECONDS: number;
   COOKIE_SECURE: boolean;
   TEAM_MAX_AWAY: number;
+  WEEKEND_DAYS: number[];
 };
 
 export function validateStartupEnvironment(): Environment {
@@ -74,6 +89,7 @@ export function validateStartupEnvironment(): Environment {
     JWT_EXPIRES_IN_SECONDS: expiresInSeconds,
     COOKIE_SECURE: secureValue !== "false",
     TEAM_MAX_AWAY: teamMaxAway,
+    WEEKEND_DAYS: readWeekendDays(),
   };
 }
 

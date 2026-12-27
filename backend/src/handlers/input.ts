@@ -2,6 +2,8 @@ import { Response } from "commoneventframework";
 import type { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import type { User } from "../entities/User.js";
 import { AppError } from "../errors/AppError.js";
+import { isUuid } from "../rules/isUuid.js";
+import type { DateRange } from "../rules/vacationRules.js";
 
 // Returns undefined unless the body is a JSON object.
 export function readJsonObject(
@@ -43,4 +45,22 @@ export function requireUser(user: User | undefined): User {
     throw new AppError(401, "UNAUTHORIZED", "Not logged in");
   }
   return user;
+}
+
+// Chosen dates, and the request being edited if there is one.
+export type RangeInput = DateRange & { requestId?: string };
+
+export function parseRangeInput(event: CommonEvent): RangeInput | Response {
+  const query = event.queryStringParameters ?? {};
+  const startDate = decodeQuery(query.from);
+  const endDate = decodeQuery(query.to);
+  const requestId = decodeQuery(query.requestId);
+
+  if (!startDate || !endDate) {
+    return invalidInput("Both from and to are required");
+  }
+  if (requestId !== undefined && !isUuid(requestId)) {
+    return invalidInput("Invalid request id");
+  }
+  return { startDate, endDate, requestId };
 }

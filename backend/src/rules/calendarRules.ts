@@ -15,15 +15,18 @@ export function countDays({ startDate, endDate }: DateRange): number {
   return milliseconds / 86_400_000 + 1;
 }
 
-export function assertCalendarRange(range: DateRange): void {
+export function assertCalendarRange(
+  range: DateRange,
+  maxDays = MAX_CALENDAR_DAYS,
+): void {
   assertRealDate(range.startDate);
   assertRealDate(range.endDate);
   assertEndNotBeforeStart(range);
-  if (countDays(range) > MAX_CALENDAR_DAYS) {
+  if (countDays(range) > maxDays) {
     throw new AppError(
       400,
       "RANGE_TOO_LONG",
-      `A calendar range can be at most ${MAX_CALENDAR_DAYS} days`,
+      `A date range can be at most ${maxDays} days`,
     );
   }
 }

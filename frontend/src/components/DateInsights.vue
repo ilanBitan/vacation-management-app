@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { fetchCost } from "@/api/balance";
 import { fetchCapacity } from "@/api/capacity";
 import type { DateRange } from "@/api/types";
 import { useRangeLookup } from "@/composables/useRangeLookup";
 import CapacityNotice from "./CapacityNotice.vue";
+import CostNotice from "./CostNotice.vue";
 import ErrorMessage from "./ErrorMessage.vue";
 
 // What the requester should know about the chosen dates before saving.
@@ -13,17 +15,23 @@ const props = defineProps<{
 }>();
 defineEmits<{ pick: [range: DateRange] }>();
 
-const { result: capacity, error } = useRangeLookup(
+const { result: cost, error: costError } = useRangeLookup(
+  () => props,
+  (range) => fetchCost(range, props.requestId),
+);
+const { result: capacity, error: capacityError } = useRangeLookup(
   () => props,
   (range) => fetchCapacity(range, props.requestId),
 );
 </script>
 
 <template>
+  <CostNotice v-if="cost" :years="cost" />
+  <ErrorMessage :message="costError" />
   <CapacityNotice
     v-if="capacity"
     :capacity="capacity"
     @pick="$emit('pick', $event)"
   />
-  <ErrorMessage :message="error" />
+  <ErrorMessage :message="capacityError" />
 </template>
