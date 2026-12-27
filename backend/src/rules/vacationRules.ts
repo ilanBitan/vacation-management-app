@@ -1,0 +1,77 @@
+import { AppError } from "../errors/AppError.js";
+
+// Dates are YYYY-MM-DD strings, so comparing them as text compares them as dates.
+export interface DateRange {
+  startDate: string;
+  endDate: string;
+}
+
+export function assertRealDate(value: string): void {
+  // UTC is used only to check the calendar: JavaScript turns 02-30 into 03-02,
+  // so a date that does not exist comes back as a different string.
+  const parsed = new Date(`${value}T00:00:00Z`);
+  const isReal =
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().startsWith(value);
+
+  if (!isReal) {
+    throw new AppError(
+      400,
+      "INVALID_DATE",
+      "Dates must be real dates in YYYY-MM-DD format",
+    );
+  }
+}
+
+export function assertEndNotBeforeStart({
+  startDate,
+  endDate,
+}: DateRange): void {
+  if (endDate < startDate) {
+    throw new AppError(
+      400,
+      "END_BEFORE_START",
+      "End date must be on or after the start date",
+    );
+  }
+}
+
+export function assertStartNotInPast(startDate: string, today: string): void {
+  if (startDate < today) {
+    throw new AppError(
+      400,
+      "START_IN_PAST",
+      "Start date cannot be in the past",
+    );
+  }
+}
+
+export function assertOwner(ownerId: string, userId: string): void {
+  if (ownerId !== userId) {
+    throw new AppError(
+      403,
+      "NOT_OWNER",
+      "Only the owner can change this request",
+    );
+  }
+}
+
+export function assertPending(status: string): void {
+  if (status !== "PENDING") {
+    throw new AppError(409, "NOT_PENDING", "The request is no longer pending");
+  }
+}
+
+export function assertRejectionComment(
+  comment: string | null | undefined,
+): void {
+  if (!comment?.trim()) {
+    throw new AppError(400, "COMMENT_REQUIRED", "A rejection needs a comment");
+  }
+}
+
+// Both ends are inclusive, so ranges that share a single day overlap.
+export function rangesOverlap(first: DateRange, second: DateRange): boolean {
+  return first.startDate <= second.endDate && second.startDate <= first.endDate;
+}
