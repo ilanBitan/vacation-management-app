@@ -18,7 +18,9 @@ import { formatDateRange } from "@/lib/dates";
 import { MAX_TEXT_LENGTH } from "@/lib/requestForm";
 import ErrorMessage from "./ErrorMessage.vue";
 
-const props = defineProps<{ request: ReviewItem }>();
+const props = defineProps<{
+  request: Pick<ReviewItem, "id" | "employee" | "startDate" | "endDate">;
+}>();
 const emit = defineEmits<{ close: []; rejected: [] }>();
 
 const comment = ref("");

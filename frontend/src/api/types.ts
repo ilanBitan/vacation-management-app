@@ -44,3 +44,14 @@ export type RequestPage = {
   pageSize: number;
   total: number;
 };
+
+export type CalendarItem = {
+  id: string;
+  employee: Employee;
+  startDate: string;
+  endDate: string;
+  days: number;
+  status: Extract<Status, "PENDING" | "APPROVED">;
+  // Missing when the viewer may not read it.
+  reason?: string | null;
+};
