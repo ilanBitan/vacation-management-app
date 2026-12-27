@@ -1,13 +1,36 @@
 import type { APIGatewayProxyStructuredResultV2 } from "commoneventframework";
-import { expect } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect } from "vitest";
 import { AUTH_COOKIE_NAME } from "../src/auth/cookies.js";
 import { createAuthToken } from "../src/auth/jwt.js";
-import { getDataSource } from "../src/data-source.js";
+import { validateTestEnvironment } from "../src/config/env.js";
+import { today } from "../src/config/today.js";
+import { getDataSource, initializeDataSource } from "../src/data-source.js";
 import { User, type UserRole } from "../src/entities/User.js";
 import {
   VacationRequest,
   type VacationStatus,
 } from "../src/entities/VacationRequest.js";
+import { addDays } from "../src/rules/dates.js";
+
+// Connects to the test database and empties it before every test.
+export function useTestDatabase(): void {
+  beforeAll(async () => {
+    const { TEST_DB_NAME } = validateTestEnvironment();
+    const dataSource = await initializeDataSource(TEST_DB_NAME);
+    await dataSource.runMigrations();
+  });
+  beforeEach(async () => {
+    await getDataSource().query(
+      'TRUNCATE TABLE "notifications", "request_history", "vacation_requests", "users" CASCADE',
+    );
+  });
+  afterAll(async () => {
+    await getDataSource().destroy();
+  });
+}
+
+export const daysFromToday = (days: number) =>
+  addDays(today(validateTestEnvironment().APP_TIMEZONE), days);
 
 export function addUser(name: string, role: UserRole): Promise<User> {
   return getDataSource()

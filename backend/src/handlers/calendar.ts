@@ -1,10 +1,9 @@
 import { Response } from "commoneventframework";
 import type { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import type { User } from "../entities/User.js";
-import { AppError } from "../errors/AppError.js";
 import type { DateRange } from "../rules/vacationRules.js";
 import { getCalendar } from "../services/calendarService.js";
-import { decodeQuery, invalidInput } from "./input.js";
+import { decodeQuery, invalidInput, requireUser } from "./input.js";
 
 export function parseCalendarInput(event: CommonEvent): DateRange | Response {
   const query = event.queryStringParameters ?? {};
@@ -22,9 +21,7 @@ export async function show(
   _event: CommonEvent,
   user?: User,
 ): Promise<Response> {
-  // The pipeline has already authenticated the caller; this narrows the type.
-  if (!user) {
-    throw new AppError(401, "UNAUTHORIZED", "Not logged in");
-  }
-  return new Response(200, { items: await getCalendar(user, range) });
+  return new Response(200, {
+    items: await getCalendar(requireUser(user), range),
+  });
 }

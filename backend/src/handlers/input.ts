@@ -1,5 +1,7 @@
 import { Response } from "commoneventframework";
 import type { CommonEvent } from "commoneventframework/dist/types/commonEvent";
+import type { User } from "../entities/User.js";
+import { AppError } from "../errors/AppError.js";
 
 // Returns undefined unless the body is a JSON object.
 export function readJsonObject(
@@ -33,4 +35,12 @@ export function decodeQuery(value: string | undefined): string | undefined {
   } catch {
     return value;
   }
+}
+
+// The pipeline has already authenticated the caller; this narrows the type.
+export function requireUser(user: User | undefined): User {
+  if (!user) {
+    throw new AppError(401, "UNAUTHORIZED", "Not logged in");
+  }
+  return user;
 }

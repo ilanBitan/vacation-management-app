@@ -21,6 +21,7 @@ export type Environment = {
   JWT_SECRET: string;
   JWT_EXPIRES_IN_SECONDS: number;
   COOKIE_SECURE: boolean;
+  TEAM_MAX_AWAY: number;
 };
 
 export function validateStartupEnvironment(): Environment {
@@ -57,6 +58,11 @@ export function validateStartupEnvironment(): Environment {
     throw new Error("COOKIE_SECURE must be true or false");
   }
 
+  const teamMaxAway = Number(process.env.TEAM_MAX_AWAY?.trim() || 2);
+  if (!Number.isInteger(teamMaxAway) || teamMaxAway < 1) {
+    throw new Error("TEAM_MAX_AWAY must be a positive integer");
+  }
+
   return {
     DB_HOST: readRequired("DB_HOST"),
     DB_PORT: port,
@@ -67,6 +73,7 @@ export function validateStartupEnvironment(): Environment {
     JWT_SECRET: jwtSecret,
     JWT_EXPIRES_IN_SECONDS: expiresInSeconds,
     COOKIE_SECURE: secureValue !== "false",
+    TEAM_MAX_AWAY: teamMaxAway,
   };
 }
 

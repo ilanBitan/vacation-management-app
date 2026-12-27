@@ -131,3 +131,22 @@ paths:
           description: Vacations, ordered by start date and employee name
         "400":
           description: Invalid range
+  /capacity:
+    get:
+      x-handler: handlers/capacity#show
+      x-inputParser: handlers/capacity#parseCapacityInput
+      summary: How many teammates are away on the chosen dates (requester)
+      responses:
+        "200":
+          description: Busiest day count, the limit and quieter dates
+        "400":
+          description: Invalid dates
+  /requests/:id/capacity:
+    get:
+      x-handler: handlers/capacity#forRequest
+      summary: How many teammates are away during a request (validator)
+      responses:
+        "200":
+          description: Busiest day count and the limit
+        "404":
+          description: Not found

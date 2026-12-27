@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { errorMessage } from "@/api/errors";
-import { approveRequest } from "@/api/requests";
 import type { CalendarItem } from "@/api/types";
+import ApproveDialog from "@/components/ApproveDialog.vue";
 import CalendarDetails from "@/components/CalendarDetails.vue";
 import CalendarEntry from "@/components/CalendarEntry.vue";
 import CalendarGrid from "@/components/CalendarGrid.vue";
@@ -18,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useApproval } from "@/composables/useApproval";
 import { useCalendarItems } from "@/composables/useCalendarItems";
 import {
   itemsOnDay,
@@ -54,12 +54,13 @@ const title = computed(() =>
 );
 
 const { items, loading, error, load } = useCalendarItems();
-const actionError = ref("");
-const approving = ref(false);
 // At most one dialog is open: a day's full list, details, or the rejection.
 const openDay = ref<string | null>(null);
 const selected = ref<CalendarItem | null>(null);
 const rejecting = ref<CalendarItem | null>(null);
+
+const { approving, actionError, confirming, requestApproval, approve } =
+  useApproval(reload);
 
 function reload() {
   return load(weeks.value[0]![0]!, weeks.value.at(-1)![6]!);
@@ -87,18 +88,9 @@ function openDetails(item: CalendarItem) {
   selected.value = item;
 }
 
-async function approve(item: CalendarItem) {
-  approving.value = true;
-  actionError.value = "";
-  try {
-    await approveRequest(item.id);
-  } catch (cause) {
-    actionError.value = errorMessage(cause);
-  }
+async function startApproving(item: CalendarItem) {
+  await requestApproval(item);
   selected.value = null;
-  approving.value = false;
-  // Also after a refusal: someone else may have decided it already.
-  await reload();
 }
 
 function startRejecting(item: CalendarItem) {
@@ -118,6 +110,7 @@ watch(
     if (route.name === "calendar") {
       actionError.value = "";
       openDay.value = selected.value = rejecting.value = null;
+      confirming.value = null;
       void reload();
     }
   },
@@ -228,12 +221,19 @@ watch(
           :item="selected"
           :role="auth.user.role"
           :busy="approving"
-          @approve="approve(selected)"
+          @approve="startApproving(selected)"
           @reject="startRejecting(selected)"
         />
       </DialogContent>
     </Dialog>
 
+    <ApproveDialog
+      v-if="confirming"
+      :target="confirming.target"
+      :load="confirming.load"
+      @close="confirming = null"
+      @confirm="approve(confirming.target)"
+    />
     <RejectDialog
       v-if="rejecting"
       :request="rejecting"

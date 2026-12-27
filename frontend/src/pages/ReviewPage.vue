@@ -2,15 +2,17 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { errorMessage } from "@/api/errors";
-import { approveRequest, fetchRequestPage } from "@/api/requests";
+import { fetchRequestPage } from "@/api/requests";
 import type { Employee, RequestPage, ReviewItem } from "@/api/types";
 import { fetchRequesters } from "@/api/users";
+import ApproveDialog from "@/components/ApproveDialog.vue";
 import ErrorMessage from "@/components/ErrorMessage.vue";
 import PagerBar from "@/components/PagerBar.vue";
 import PageState from "@/components/PageState.vue";
 import RejectDialog from "@/components/RejectDialog.vue";
 import ReviewFiltersBar from "@/components/ReviewFiltersBar.vue";
 import ReviewTable from "@/components/ReviewTable.vue";
+import { useApproval } from "@/composables/useApproval";
 import {
   lastPage,
   PAGE_SIZE,
@@ -29,10 +31,10 @@ const employees = ref<Employee[]>([]);
 const loading = ref(true);
 const error = ref("");
 const employeesError = ref("");
-const actionError = ref("");
-const approving = ref(false);
 const rejecting = ref<ReviewItem | null>(null);
 let latestLoad = 0;
+const { approving, actionError, confirming, requestApproval, approve } =
+  useApproval(load);
 
 async function load() {
   const current = ++latestLoad;
@@ -70,19 +72,6 @@ async function show(next: ReviewFilters, replace = false) {
   }
   const location = { name: "review", query: toReviewQuery(next) };
   await (replace ? router.replace(location) : router.push(location));
-}
-
-async function approve(item: ReviewItem) {
-  approving.value = true;
-  actionError.value = "";
-  try {
-    await approveRequest(item.id);
-  } catch (cause) {
-    actionError.value = errorMessage(cause);
-  }
-  // Also after a refusal: someone else may have decided it already.
-  await load();
-  approving.value = false;
 }
 
 function closeRejectDialog() {
@@ -133,7 +122,7 @@ onMounted(loadEmployees);
         <ReviewTable
           :items="result.items"
           :busy="approving"
-          @approve="approve"
+          @approve="requestApproval"
           @reject="rejecting = $event"
         />
         <PagerBar
@@ -144,6 +133,13 @@ onMounted(loadEmployees);
       </template>
     </PageState>
 
+    <ApproveDialog
+      v-if="confirming"
+      :target="confirming.target"
+      :load="confirming.load"
+      @close="confirming = null"
+      @confirm="approve(confirming.target)"
+    />
     <RejectDialog
       v-if="rejecting"
       :request="rejecting"

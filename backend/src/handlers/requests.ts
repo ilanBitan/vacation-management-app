@@ -5,7 +5,6 @@ import type {
   VacationRequest,
   VacationStatus,
 } from "../entities/VacationRequest.js";
-import { AppError } from "../errors/AppError.js";
 import {
   cancelRequest,
   createRequest,
@@ -17,7 +16,12 @@ import {
 } from "../services/vacationRequestService.js";
 import type { RequestFilter } from "../repositories/vacationRequestRepository.js";
 import { isUuid } from "../rules/isUuid.js";
-import { decodeQuery, invalidInput, readJsonObject } from "./input.js";
+import {
+  decodeQuery,
+  invalidInput,
+  readJsonObject,
+  requireUser,
+} from "./input.js";
 
 const MAX_REASON_LENGTH = 500;
 const MAX_COMMENT_LENGTH = 500;
@@ -128,14 +132,6 @@ function toRequestView(request: VacationRequest) {
     decidedAt: request.decidedAt,
     createdAt: request.createdAt,
   };
-}
-
-// The pipeline has already authenticated the caller; this narrows the type.
-function requireUser(user: User | undefined): User {
-  if (!user) {
-    throw new AppError(401, "UNAUTHORIZED", "Not logged in");
-  }
-  return user;
 }
 
 export async function create(

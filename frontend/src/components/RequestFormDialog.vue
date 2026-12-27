@@ -2,7 +2,7 @@
 import { reactive, ref } from "vue";
 import { errorMessage } from "@/api/errors";
 import { createRequest, updateRequest } from "@/api/requests";
-import type { VacationRequest } from "@/api/types";
+import type { DateRange, VacationRequest } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
   validateRequestForm,
   type RequestFormErrors,
 } from "@/lib/requestForm";
+import DateInsights from "./DateInsights.vue";
 import ErrorMessage from "./ErrorMessage.vue";
 
 // Mounted only while open, so the form starts fresh every time.
@@ -41,6 +42,11 @@ function close() {
   if (!saving.value) {
     emit("close");
   }
+}
+
+function pick({ startDate, endDate }: DateRange) {
+  form.startDate = startDate;
+  form.endDate = endDate;
 }
 
 async function save() {
@@ -107,6 +113,12 @@ async function save() {
             :message="fieldErrors.endDate ?? ''"
           />
         </div>
+        <DateInsights
+          :start-date="form.startDate"
+          :end-date="form.endDate"
+          :request-id="request?.id"
+          @pick="pick"
+        />
         <div class="flex flex-col gap-1">
           <Label for="reason">Reason (optional)</Label>
           <Textarea

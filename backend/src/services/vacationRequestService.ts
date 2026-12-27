@@ -7,13 +7,11 @@ import { VacationRequest } from "../entities/VacationRequest.js";
 import { AppError } from "../errors/AppError.js";
 import {
   findBlockingRequests,
-  findRequestById,
   findRequestPage,
   findRequestsByUser,
   updatePendingRequest,
   type RequestFilter,
 } from "../repositories/vacationRequestRepository.js";
-import { isUuid } from "../rules/isUuid.js";
 import {
   assertEndNotBeforeStart,
   assertOwner,
@@ -24,6 +22,7 @@ import {
   notPendingError,
   rangesOverlap,
 } from "../rules/vacationRules.js";
+import { findExistingRequest } from "./requestLookup.js";
 
 export type RequestInput = {
   startDate: string;
@@ -87,17 +86,6 @@ async function inTransaction<T>(
     }
     throw error;
   }
-}
-
-async function findExistingRequest(
-  manager: EntityManager,
-  id: string,
-): Promise<VacationRequest> {
-  const request = isUuid(id) ? await findRequestById(manager, id) : null;
-  if (!request) {
-    throw new AppError(404, "NOT_FOUND", "Request not found");
-  }
-  return request;
 }
 
 // The order matters: 404, then 403, then 409.

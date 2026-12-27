@@ -55,3 +55,16 @@ export type CalendarItem = {
   // Missing when the viewer may not read it.
   reason?: string | null;
 };
+
+export type DateRange = { startDate: string; endDate: string };
+
+export type TeamLoad = {
+  // Teammates away on the busiest of the chosen days.
+  away: number;
+  limit: number;
+  warning: boolean;
+};
+
+export type Capacity = TeamLoad & {
+  suggestions: (DateRange & { away: number })[];
+};
