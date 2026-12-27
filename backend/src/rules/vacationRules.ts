@@ -57,9 +57,13 @@ export function assertOwner(ownerId: string, userId: string): void {
   }
 }
 
+export function notPendingError(): AppError {
+  return new AppError(409, "NOT_PENDING", "The request is no longer pending");
+}
+
 export function assertPending(status: string): void {
   if (status !== "PENDING") {
-    throw new AppError(409, "NOT_PENDING", "The request is no longer pending");
+    throw notPendingError();
   }
 }
 

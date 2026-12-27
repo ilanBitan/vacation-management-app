@@ -80,7 +80,7 @@ function expectError(
 const requestRows = () => dataSource.getRepository(VacationRequest).find();
 const historyRows = () => dataSource.getRepository(RequestHistory).find();
 
-async function waitForBlockedInsert(): Promise<void> {
+async function waitForBlockedQuery(): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt++) {
     const rows: { count: number }[] = await dataSource.query(
       "SELECT count(*)::int AS count FROM pg_locks WHERE NOT granted",
@@ -315,7 +315,7 @@ describe("POST /requests", () => {
         status: "PENDING",
       });
       const pending = create(dates("2099-03-12", "2099-03-13"));
-      await waitForBlockedInsert();
+      await waitForBlockedQuery();
       await otherTransaction.commitTransaction();
 
       expectError(await pending, 409, "OVERLAP");
@@ -380,5 +380,210 @@ describe("GET /requests/mine", () => {
 
   it("refuses a validator", async () => {
     expectError(await mine(validator), 403, "FORBIDDEN");
+  });
+});
+
+function edit(id: string, body: object, user: User = requester) {
+  return send(`/requests/${id}`, "PUT", {
+    body: JSON.stringify(body),
+    cookie: cookieFor(user),
+  });
+}
+
+function cancel(id: string, user: User = requester) {
+  return send(`/requests/${id}/cancel`, "POST", { cookie: cookieFor(user) });
+}
+
+const actions = [
+  ["edit", (id: string, user?: User) => edit(id, newDates, user)],
+  ["cancel", cancel],
+] as const;
+const newDates = dates("2099-04-10", "2099-04-12");
+
+const storedRequest = (id: string) =>
+  dataSource.getRepository(VacationRequest).findOneByOrFail({ id });
+
+const addOwnRequest = (status: VacationStatus = "PENDING") =>
+  addRequest(requester, "2099-03-10", "2099-03-15", status);
+
+describe("PUT /requests/:id", () => {
+  it("changes the request and records old and new dates, without the reason", async () => {
+    const { id } = await addOwnRequest();
+
+    const response = await edit(id, { ...newDates, reason: " Wedding " });
+
+    expect(response.statusCode).toBe(200);
+    expect(json(response).request).toMatchObject({ id, ...newDates });
+    expect(await storedRequest(id)).toMatchObject({
+      userId: requester.id,
+      ...newDates,
+      reason: "Wedding",
+      status: "PENDING",
+    });
+    const history = await historyRows();
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      requestId: id,
+      actorId: requester.id,
+      action: "UPDATED",
+    });
+    expect(history[0]?.details).toEqual({
+      from: dates("2099-03-10", "2099-03-15"),
+      to: newDates,
+      reasonChanged: true,
+    });
+  });
+
+  it("records a change of reason only", async () => {
+    const { id } = await addOwnRequest();
+
+    await edit(id, {
+      ...dates("2099-03-10", "2099-03-15"),
+      reason: "Private",
+    });
+
+    expect((await historyRows())[0]?.details).toEqual({
+      from: dates("2099-03-10", "2099-03-15"),
+      to: dates("2099-03-10", "2099-03-15"),
+      reasonChanged: true,
+    });
+  });
+
+  it("allows dates that overlap the request being edited", async () => {
+    const { id } = await addOwnRequest();
+
+    const response = await edit(id, dates("2099-03-12", "2099-03-18"));
+
+    expect(response.statusCode).toBe(200);
+    expect(await storedRequest(id)).toMatchObject(
+      dates("2099-03-12", "2099-03-18"),
+    );
+  });
+
+  it.each([
+    ["OVERLAP", 409, dates("2099-04-01", "2099-04-05")],
+    ["START_IN_PAST", 400, dates("2020-01-01", "2099-03-15")],
+    ["END_BEFORE_START", 400, dates("2099-03-15", "2099-03-14")],
+    ["INVALID_DATE", 400, dates("2099-02-30", "2099-03-15")],
+    ["INVALID_INPUT", 400, { startDate: "2099-03-10" }],
+  ])("refuses with %s and changes nothing", async (code, status, body) => {
+    const { id } = await addOwnRequest();
+    await addRequest(requester, "2099-04-05", "2099-04-08", "APPROVED");
+
+    expectError(await edit(id, body), status, code);
+
+    expect(await storedRequest(id)).toMatchObject(
+      dates("2099-03-10", "2099-03-15"),
+    );
+    expect(await historyRows()).toHaveLength(0);
+  });
+});
+
+describe("POST /requests/:id/cancel", () => {
+  it("keeps the row as CANCELLED, records it and frees the dates", async () => {
+    const { id } = await addOwnRequest();
+
+    const response = await cancel(id);
+
+    expect(response.statusCode).toBe(200);
+    expect((await storedRequest(id)).status).toBe("CANCELLED");
+    const history = await historyRows();
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      requestId: id,
+      actorId: requester.id,
+      action: "CANCELLED",
+    });
+    expect(history[0]?.details).toEqual(dates("2099-03-10", "2099-03-15"));
+    const again = await create(dates("2099-03-10", "2099-03-15"));
+    expect(again.statusCode).toBe(201);
+  });
+
+  it("cancels a PENDING request whose start date has passed", async () => {
+    const { id } = await addRequest(requester, "2020-01-01", "2020-01-03");
+
+    expect((await cancel(id)).statusCode).toBe(200);
+    expect((await storedRequest(id)).status).toBe("CANCELLED");
+  });
+});
+
+describe.each(actions)("who and when may %s", (_name, act) => {
+  async function expectRefused(
+    id: string,
+    response: APIGatewayProxyStructuredResultV2,
+    status: number,
+    code: string,
+    storedStatus: VacationStatus = "PENDING",
+  ) {
+    expectError(response, status, code);
+    expect(await storedRequest(id)).toMatchObject({
+      ...dates("2099-03-10", "2099-03-15"),
+      status: storedStatus,
+    });
+    expect(await historyRows()).toHaveLength(0);
+  }
+
+  it("refuses another requester", async () => {
+    const { id } = await addOwnRequest();
+    await expectRefused(id, await act(id, other), 403, "NOT_OWNER");
+  });
+
+  it("answers 403, not 409, for another user's decided request", async () => {
+    const { id } = await addOwnRequest("APPROVED");
+    const response = await act(id, other);
+    await expectRefused(id, response, 403, "NOT_OWNER", "APPROVED");
+  });
+
+  it("refuses a validator", async () => {
+    const { id } = await addOwnRequest();
+    await expectRefused(id, await act(id, validator), 403, "FORBIDDEN");
+  });
+
+  it.each(["APPROVED", "REJECTED", "CANCELLED"] as const)(
+    "refuses a %s request",
+    async (status) => {
+      const { id } = await addOwnRequest(status);
+      await expectRefused(id, await act(id), 409, "NOT_PENDING", status);
+    },
+  );
+
+  it.each(["00000000-0000-4000-8000-000000000000", "not-a-uuid"])(
+    "answers 404 for the id %s",
+    async (id) => {
+      expectError(await act(id), 404, "NOT_FOUND");
+    },
+  );
+
+  it("refuses without a login", async () => {
+    const { id } = await addOwnRequest();
+    const response =
+      _name === "edit"
+        ? await send(`/requests/${id}`, "PUT", {
+            body: JSON.stringify(newDates),
+          })
+        : await send(`/requests/${id}/cancel`, "POST");
+    await expectRefused(id, response, 401, "UNAUTHORIZED");
+  });
+
+  it("answers 409 when the request is approved between the read and the update", async () => {
+    const { id } = await addOwnRequest();
+    const validatorTransaction = dataSource.createQueryRunner();
+    await validatorTransaction.startTransaction();
+    try {
+      // Uncommitted: the service still reads PENDING, then waits for the row.
+      await validatorTransaction.manager.update(VacationRequest, id, {
+        status: "APPROVED",
+      });
+      const pending = act(id);
+      await waitForBlockedQuery();
+      await validatorTransaction.commitTransaction();
+
+      await expectRefused(id, await pending, 409, "NOT_PENDING", "APPROVED");
+    } finally {
+      if (validatorTransaction.isTransactionActive) {
+        await validatorTransaction.rollbackTransaction();
+      }
+      await validatorTransaction.release();
+    }
   });
 });

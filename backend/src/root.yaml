@@ -32,7 +32,7 @@ paths:
   /requests:
     post:
       x-handler: handlers/requests#create
-      x-inputParser: handlers/requests#parseCreateInput
+      x-inputParser: handlers/requests#parseRequestInput
       summary: Create a vacation request (requester)
       responses:
         "201":
@@ -48,3 +48,32 @@ paths:
       responses:
         "200":
           description: Requests, newest start date first
+  /requests/:id:
+    put:
+      x-handler: handlers/requests#update
+      x-inputParser: handlers/requests#parseRequestInput
+      summary: Edit a PENDING request (owner)
+      responses:
+        "200":
+          description: Request updated
+        "400":
+          description: Invalid input
+        "403":
+          description: Not the owner
+        "404":
+          description: Not found
+        "409":
+          description: No longer pending, or overlaps another request
+  /requests/:id/cancel:
+    post:
+      x-handler: handlers/requests#cancel
+      summary: Cancel a PENDING request (owner)
+      responses:
+        "200":
+          description: Request cancelled
+        "403":
+          description: Not the owner
+        "404":
+          description: Not found
+        "409":
+          description: No longer pending

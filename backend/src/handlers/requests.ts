@@ -4,15 +4,17 @@ import type { User } from "../entities/User.js";
 import type { VacationRequest } from "../entities/VacationRequest.js";
 import { AppError } from "../errors/AppError.js";
 import {
+  cancelRequest,
   createRequest,
   listMyRequests,
-  type NewRequest,
+  updateRequest,
+  type RequestInput,
 } from "../services/vacationRequestService.js";
 import { invalidInput, readJsonObject } from "./input.js";
 
 const MAX_REASON_LENGTH = 500;
 
-export function parseCreateInput(event: CommonEvent): NewRequest | Response {
+export function parseRequestInput(event: CommonEvent): RequestInput | Response {
   const body = readJsonObject(event);
   const { startDate, endDate, reason } = body ?? {};
 
@@ -55,12 +57,32 @@ function requireUser(user: User | undefined): User {
 }
 
 export async function create(
-  input: NewRequest,
+  input: RequestInput,
   _event: CommonEvent,
   user?: User,
 ): Promise<Response> {
   const request = await createRequest(requireUser(user).id, input);
   return new Response(201, { request: toRequestView(request) });
+}
+
+export async function update(
+  input: RequestInput,
+  event: CommonEvent,
+  user?: User,
+): Promise<Response> {
+  const id = event.pathParameters?.id ?? "";
+  const request = await updateRequest(requireUser(user).id, id, input);
+  return new Response(200, { request: toRequestView(request) });
+}
+
+export async function cancel(
+  _input: unknown,
+  event: CommonEvent,
+  user?: User,
+): Promise<Response> {
+  const id = event.pathParameters?.id ?? "";
+  const request = await cancelRequest(requireUser(user).id, id);
+  return new Response(200, { request: toRequestView(request) });
 }
 
 export async function mine(

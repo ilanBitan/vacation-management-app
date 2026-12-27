@@ -26,6 +26,8 @@ const publicRoutes = new Set(["POST /auth/login", "POST /auth/logout"]);
 const routeRoles = new Map<string, UserRole>([
   ["handlers/requests#create", "REQUESTER"],
   ["handlers/requests#mine", "REQUESTER"],
+  ["handlers/requests#update", "REQUESTER"],
+  ["handlers/requests#cancel", "REQUESTER"],
 ]);
 const publicDocumentationRoutes = new Set(["/doc", "/doc/spec"]);
 
