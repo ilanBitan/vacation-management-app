@@ -18,6 +18,7 @@ import {
   cookieFor,
   expectError,
   json as parseBody,
+  pretendTodayIs,
 } from "./fixtures.js";
 
 let dataSource: DataSource;
@@ -70,6 +71,8 @@ async function waitForBlockedQuery(queries = 1): Promise<void> {
   }
   throw new Error("The request never waited for the other transaction");
 }
+
+pretendTodayIs("2098-12-01");
 
 beforeAll(async () => {
   const env = validateTestEnvironment();

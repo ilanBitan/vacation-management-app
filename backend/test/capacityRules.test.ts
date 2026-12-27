@@ -71,6 +71,14 @@ describe("suggestRanges", () => {
     ]);
   });
 
+  it("never offers an end more than two years from today", () => {
+    expect(suggest([], "2029-03-12").map((found) => found.startDate)).toEqual([
+      "2031-03-04",
+      "2031-03-03",
+      "2031-03-02",
+    ]);
+  });
+
   // 8 and 9 January 2027 are a Friday and a Saturday, 10 January a Sunday.
   it("never offers a weekend day instead of a working day", () => {
     const day = range("2027-01-10", "2027-01-10");

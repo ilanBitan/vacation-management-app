@@ -8,6 +8,7 @@ import {
   daysFromToday,
   expectError,
   json,
+  pretendTodayIs,
   useTestDatabase,
 } from "./fixtures.js";
 
@@ -72,19 +73,23 @@ describe("GET /capacity", () => {
     expect(body.suggestions.every((found) => found.away < 2)).toBe(true);
   });
 
-  it("does not suggest Friday or Saturday for a working day", async () => {
-    // Monday 10 March 2031, so 8 March is a Saturday.
-    await addRequest(dana, "2031-03-10", "2031-03-10");
-    await addRequest(yossi, "2031-03-10", "2031-03-10");
+  describe("on fixed weekdays", () => {
+    pretendTodayIs("2030-12-01");
 
-    const body = json<Body>(
-      await capacity(me, { from: "2031-03-10", to: "2031-03-10" }),
-    );
-    expect(body.suggestions.map((found) => found.startDate)).toEqual([
-      "2031-03-09",
-      "2031-03-11",
-      "2031-03-12",
-    ]);
+    it("does not suggest Friday or Saturday for a working day", async () => {
+      // Monday 10 March 2031, so 8 March is a Saturday.
+      await addRequest(dana, "2031-03-10", "2031-03-10");
+      await addRequest(yossi, "2031-03-10", "2031-03-10");
+
+      const body = json<Body>(
+        await capacity(me, { from: "2031-03-10", to: "2031-03-10" }),
+      );
+      expect(body.suggestions.map((found) => found.startDate)).toEqual([
+        "2031-03-09",
+        "2031-03-11",
+        "2031-03-12",
+      ]);
+    });
   });
 
   it("does not let the edited request block a suggestion", async () => {

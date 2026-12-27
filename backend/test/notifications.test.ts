@@ -11,6 +11,7 @@ import {
   expectError,
   json,
   useTestDatabase,
+  pretendTodayIs,
 } from "./fixtures.js";
 
 useTestDatabase();
@@ -19,6 +20,8 @@ let owner: User;
 let other: User;
 let validator: User;
 let second: User;
+
+pretendTodayIs("2030-12-01");
 
 beforeEach(async () => {
   owner = await addUser("owner", "REQUESTER");

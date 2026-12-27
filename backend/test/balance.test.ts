@@ -10,6 +10,7 @@ import {
   daysFromToday,
   expectError,
   json,
+  pretendTodayIs,
   useTestDatabase,
 } from "./fixtures.js";
 
@@ -84,6 +85,8 @@ describe("GET /balance", () => {
 });
 
 describe("GET /balance/cost", () => {
+  pretendTodayIs("2030-12-01");
+
   it("is not over the balance when it uses it up exactly", async () => {
     me.annualAllowance = 5;
     await saveUser(me);
@@ -123,12 +126,7 @@ describe("GET /balance/cost", () => {
     expect(withIt.years[0]!.remaining).toBe(15);
   });
 
-  it("refuses a range longer than a year, and a validator", async () => {
-    expectError(
-      await cost(me, "2031-01-01", "2032-01-02"),
-      400,
-      "RANGE_TOO_LONG",
-    );
+  it("is only for a requester", async () => {
     expectError(
       await cost(validator, "2031-01-01", "2031-01-02"),
       403,

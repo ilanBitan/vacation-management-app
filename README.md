@@ -266,6 +266,7 @@ retry. They are not commands, and there is no command bus.
 | Reason and comment are at most 500 characters. | input parsers in `handlers/requests.ts` |
 | Other requesters do not see your reason. | `rules/calendarRules.ts` from the calendar service |
 | History is seen by the owner and validators. | `rules/vacationRules.ts` |
+| A vacation is at most 366 days long, and ends at most two years from today. Also applies to the dates asked about in `/capacity` and `/balance/cost`. | `rules/vacationRules.ts` |
 | The calendar range is at most 62 days. | `rules/calendarRules.ts` |
 
 The frontend checks are only for comfort. The server decides.
@@ -346,10 +347,6 @@ Rules and features
 - A validator can still approve a pending request whose dates have passed.
 - If the owner edits a request after the validator loaded the page, the validator
   approves the new dates without seeing them.
-- A request has no maximum length, and the capacity check has no maximum range.
-  A logged-in requester can keep the server busy for about 15 seconds with a
-  range that ends in the year 9999. The server handles nothing else meanwhile.
-- The capacity check answers 500 when the range ends on 31/12/9999.
 - There is no screen to manage users, teams or allowances. Users come from the
   seed.
 - Editing and cancelling send no notification.

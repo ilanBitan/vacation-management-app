@@ -1,11 +1,8 @@
 import { initializeDataSource } from "../data-source.js";
 import type { User } from "../entities/User.js";
 import { findRequestsInRange } from "../repositories/vacationRequestRepository.js";
-import {
-  assertCalendarRange,
-  canSeeReason,
-  countDays,
-} from "../rules/calendarRules.js";
+import { assertCalendarRange, canSeeReason } from "../rules/calendarRules.js";
+import { countDays } from "../rules/dates.js";
 import type { DateRange } from "../rules/vacationRules.js";
 
 export async function getCalendar(viewer: User, range: DateRange) {

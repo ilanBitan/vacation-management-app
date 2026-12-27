@@ -15,6 +15,7 @@ import { addDays } from "../rules/dates.js";
 import {
   assertEndNotBeforeStart,
   assertRealDate,
+  assertWithinDateLimits,
   type DateRange,
 } from "../rules/vacationRules.js";
 import { findExistingRequest } from "./requestLookup.js";
@@ -22,8 +23,10 @@ import { findExistingRequest } from "./requestLookup.js";
 // Everyone else's vacations near the range, wide enough for the suggestions.
 async function findOthersNear(userId: string, range: DateRange) {
   const { manager } = await initializeDataSource();
+  const from = addDays(range.startDate, -SUGGESTION_WINDOW_DAYS);
   const nearby = await findRequestsInRange(manager, {
-    startDate: addDays(range.startDate, -SUGGESTION_WINDOW_DAYS),
+    // PostgreSQL has no year 0.
+    startDate: from < "0001-01-01" ? "0001-01-01" : from,
     endDate: addDays(range.endDate, SUGGESTION_WINDOW_DAYS),
   });
   return nearby.filter((request) => request.userId !== userId);
@@ -49,6 +52,9 @@ export async function getCapacity(
   assertRealDate(range.startDate);
   assertRealDate(range.endDate);
   assertEndNotBeforeStart(range);
+  const { APP_TIMEZONE, WEEKEND_DAYS } = validateStartupEnvironment();
+  const currentDay = today(APP_TIMEZONE);
+  assertWithinDateLimits(range, currentDay);
 
   const others = await findOthersNear(userId, range);
   const summary = summarize(range, others);
@@ -58,7 +64,6 @@ export async function getCapacity(
 
   const { manager } = await initializeDataSource();
   const mine = await findBlockingRequests(manager, userId);
-  const { APP_TIMEZONE, WEEKEND_DAYS } = validateStartupEnvironment();
   return {
     ...summary,
     suggestions: suggestRanges({
@@ -66,7 +71,7 @@ export async function getCapacity(
       others,
       // The request being edited does not stand in its own way.
       mine: mine.filter((request) => request.id !== editedRequestId),
-      today: today(APP_TIMEZONE),
+      today: currentDay,
       weekendDays: WEEKEND_DAYS,
     }),
   };

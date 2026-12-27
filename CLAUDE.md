@@ -113,6 +113,7 @@ Read from `backend/.env` (the backend must start from `/backend`). See `backend/
 4. Only the owner can edit or cancel, and only while PENDING.
 5. A rejection needs a non-empty comment.
 6. Only validators approve or reject, and only PENDING requests.
+7. A vacation is at most 366 days long, and its end date is at most two years after today. Check this before any day-by-day loop: create, edit, `/capacity` and `/balance/cost`. The calendar keeps its own 62-day limit.
 
 Approve and reject must update with `WHERE status = 'PENDING'`, so two validators cannot both decide the same request.
 

@@ -4,10 +4,12 @@ import { initializeDataSource } from "../data-source.js";
 import type { User } from "../entities/User.js";
 import { findBlockingRequests } from "../repositories/vacationRequestRepository.js";
 import { balanceFor, workingDaysIn, yearsOf } from "../rules/balanceRules.js";
-import { assertCalendarRange } from "../rules/calendarRules.js";
-import type { DateRange } from "../rules/vacationRules.js";
-
-const MAX_QUOTE_DAYS = 366;
+import {
+  assertEndNotBeforeStart,
+  assertRealDate,
+  assertWithinDateLimits,
+  type DateRange,
+} from "../rules/vacationRules.js";
 
 // PENDING and APPROVED requests are the ones that take days from the balance.
 async function findBooked(userId: string) {
@@ -42,9 +44,11 @@ export async function getCost(
   range: DateRange,
   editedRequestId?: string,
 ) {
-  // Also limits how many days one question can make the server count.
-  assertCalendarRange(range, MAX_QUOTE_DAYS);
-  const { WEEKEND_DAYS } = validateStartupEnvironment();
+  assertRealDate(range.startDate);
+  assertRealDate(range.endDate);
+  assertEndNotBeforeStart(range);
+  const { APP_TIMEZONE, WEEKEND_DAYS } = validateStartupEnvironment();
+  assertWithinDateLimits(range, today(APP_TIMEZONE));
   // The edited request gives its own days back before the new ones are taken.
   const booked = (await findBooked(user.id)).filter(
     (request) => request.id !== editedRequestId,

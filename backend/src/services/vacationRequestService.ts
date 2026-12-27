@@ -21,6 +21,7 @@ import {
   assertRealDate,
   assertRejectionComment,
   assertStartNotInPast,
+  assertWithinDateLimits,
   notPendingError,
   rangesOverlap,
 } from "../rules/vacationRules.js";
@@ -58,7 +59,9 @@ function assertValidDates(input: RequestInput): void {
   assertRealDate(input.endDate);
   assertEndNotBeforeStart(input);
   const { APP_TIMEZONE } = validateStartupEnvironment();
-  assertStartNotInPast(input.startDate, today(APP_TIMEZONE));
+  const currentDay = today(APP_TIMEZONE);
+  assertStartNotInPast(input.startDate, currentDay);
+  assertWithinDateLimits(input, currentDay);
 }
 
 async function assertNoOverlap(

@@ -1,4 +1,8 @@
 import { AppError } from "../errors/AppError.js";
+import { countDays } from "./dates.js";
+
+export const MAX_VACATION_DAYS = 366;
+const MAX_YEARS_AHEAD = 2;
 
 // Dates are YYYY-MM-DD strings, so comparing them as text compares them as dates.
 export interface DateRange {
@@ -43,6 +47,30 @@ export function assertStartNotInPast(startDate: string, today: string): void {
       400,
       "START_IN_PAST",
       "Start date cannot be in the past",
+    );
+  }
+}
+
+// The same day and month, two years later. It is only compared as text, so
+// 29 February needs no special case.
+export function latestEndDate(today: string): string {
+  return `${Number(today.slice(0, 4)) + MAX_YEARS_AHEAD}${today.slice(4)}`;
+}
+
+// Also keeps every day-by-day count short, so call it before one.
+export function assertWithinDateLimits(range: DateRange, today: string): void {
+  if (countDays(range) > MAX_VACATION_DAYS) {
+    throw new AppError(
+      400,
+      "VACATION_TOO_LONG",
+      `A vacation can be at most ${MAX_VACATION_DAYS} days long`,
+    );
+  }
+  if (range.endDate > latestEndDate(today)) {
+    throw new AppError(
+      400,
+      "END_TOO_FAR",
+      `End date can be at most ${MAX_YEARS_AHEAD} years from today`,
     );
   }
 }

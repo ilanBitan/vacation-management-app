@@ -1,5 +1,5 @@
 import type { APIGatewayProxyStructuredResultV2 } from "commoneventframework";
-import { afterAll, beforeAll, beforeEach, expect } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import { AUTH_COOKIE_NAME } from "../src/auth/cookies.js";
 import { createAuthToken } from "../src/auth/jwt.js";
 import { validateTestEnvironment } from "../src/config/env.js";
@@ -26,6 +26,17 @@ export function useTestDatabase(): void {
   });
   afterAll(async () => {
     await getDataSource().destroy();
+  });
+}
+
+// Lets a test use fixed dates that are within two years of "today". Only Date
+// is faked, so timers and the database connection behave as usual.
+export function pretendTodayIs(day: string): void {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T12:00:00Z`) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 }
 

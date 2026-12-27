@@ -55,3 +55,17 @@ describe("a refusal from the server", () => {
     expect(document.body.textContent).not.toContain("Dates overlap");
   });
 });
+
+describe("a refusal for the chosen dates", () => {
+  it("is shown once, before saving", async () => {
+    const message = "A vacation can be at most 366 days long";
+    respondWith(() => ({ status: 400, data: { error: { message } } }));
+    wrapper = mount(RequestFormDialog, {
+      attachTo: document.body,
+      props: { request },
+    });
+    await flushPromises();
+
+    expect(document.body.textContent?.split(message)).toHaveLength(2);
+  });
+});

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   assertCalendarRange,
   canSeeReason,
-  countDays,
 } from "../src/rules/calendarRules.js";
+import { countDays } from "../src/rules/dates.js";
 
 const range = (startDate: string, endDate: string) => ({ startDate, endDate });
 

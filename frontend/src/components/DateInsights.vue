@@ -27,11 +27,11 @@ const { result: capacity, error: capacityError } = useRangeLookup(
 
 <template>
   <CostNotice v-if="cost" :years="cost" :editing="!!requestId" />
-  <ErrorMessage :message="costError" />
   <CapacityNotice
     v-if="capacity"
     :capacity="capacity"
     @pick="$emit('pick', $event)"
   />
-  <ErrorMessage :message="capacityError" />
+  <!-- Both ask about the same dates, so a refusal is shown once. -->
+  <ErrorMessage :message="costError || capacityError" />
 </template>

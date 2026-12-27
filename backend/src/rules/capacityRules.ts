@@ -1,6 +1,10 @@
 import { workingDaysOf } from "./balanceRules.js";
 import { addDays } from "./dates.js";
-import { rangesOverlap, type DateRange } from "./vacationRules.js";
+import {
+  latestEndDate,
+  rangesOverlap,
+  type DateRange,
+} from "./vacationRules.js";
 
 export const SUGGESTION_WINDOW_DAYS = 14;
 const MAX_SUGGESTIONS = 3;
@@ -67,6 +71,7 @@ export function suggestRanges({
     if (
       away < chosenAway &&
       range.startDate >= today &&
+      range.endDate <= latestEndDate(today) &&
       workingDaysOf(range, weekendDays) === chosenDays &&
       !mine.some((own) => rangesOverlap(own, range))
     ) {

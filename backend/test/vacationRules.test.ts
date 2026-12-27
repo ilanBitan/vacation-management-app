@@ -7,6 +7,7 @@ import {
   assertRealDate,
   assertRejectionComment,
   assertStartNotInPast,
+  assertWithinDateLimits,
   rangesOverlap,
 } from "../src/rules/vacationRules.js";
 
@@ -141,5 +142,43 @@ describe("overlap", () => {
     expect(rangesOverlap(crossing, range("2027-04-03", "2027-04-05"))).toBe(
       false,
     );
+  });
+});
+
+describe("date limits", () => {
+  const today = "2030-06-15";
+
+  it.each([
+    ["366 days, over a leap day", "2031-06-15", "2032-06-14"],
+    ["ending exactly two years from today", "2032-06-15", "2032-06-15"],
+  ])("allows %s", (_name, start, end) => {
+    expect(() =>
+      assertWithinDateLimits(range(start, end), today),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ["VACATION_TOO_LONG", "2031-06-14", "2032-06-14"],
+    ["VACATION_TOO_LONG", "0001-01-01", "2030-06-15"],
+    ["END_TOO_FAR", "2032-06-16", "2032-06-16"],
+    ["END_TOO_FAR", "9999-12-31", "9999-12-31"],
+  ])("refuses with %s: %s to %s", (code, start, end) => {
+    expectRefusal(
+      () => assertWithinDateLimits(range(start, end), today),
+      400,
+      code,
+    );
+  });
+
+  it.each([
+    ["2030-02-28", true],
+    ["2030-03-01", false],
+  ])("on 29 February, allows an end of %s: %s", (end, allowed) => {
+    const check = () => assertWithinDateLimits(range(end, end), "2028-02-29");
+    if (allowed) {
+      expect(check).not.toThrow();
+    } else {
+      expectRefusal(check, 400, "END_TOO_FAR");
+    }
   });
 });
