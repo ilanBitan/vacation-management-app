@@ -1,0 +1,1 @@
+- I previously proposed testing a helper that always returned 401 instead of exercising the exported CEF handler. That did not verify routing or the auth gate. The test now calls `handler` with actual CEF events and uses `@types/aws-lambda`.

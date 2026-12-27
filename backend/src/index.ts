@@ -1,31 +1,23 @@
 import "reflect-metadata";
-import {
-  Context,
+import { loadEnv, startDevServer } from "commoneventframework";
+import type {
+  APIGatewayProxyStructuredResultV2,
   LambdaEvent,
-  loadEnv,
-  startDevServer,
 } from "commoneventframework";
 import { validateStartupEnvironment } from "./config/env.js";
 import { mapErrorResponse } from "./errors/errorResponse.js";
-import { unauthorizedResponse } from "./auth/unauthorizedResponse.js";
-
-export type HandlerResponse = {
-  statusCode: number;
-  body: string;
-};
+import { processRequest } from "./auth/requestPipeline.js";
+import "./generated/HandlerRegistry.js";
 
 const envReady = loadEnv();
 validateStartupEnvironment();
 
 export async function handler(
   event: LambdaEvent,
-  context: Context,
-): Promise<HandlerResponse> {
+): Promise<APIGatewayProxyStructuredResultV2> {
   try {
-    void event;
-    void context;
     await envReady;
-    return unauthorizedResponse();
+    return await processRequest(event);
   } catch (error) {
     return mapErrorResponse(error);
   }

@@ -7,6 +7,8 @@ const requiredVariables = [
   "DB_PASSWORD",
   "DB_NAME",
   "APP_TIMEZONE",
+  "JWT_SECRET",
+  "JWT_EXPIRES_IN_SECONDS",
 ] as const;
 
 export type Environment = {
@@ -16,6 +18,9 @@ export type Environment = {
   DB_PASSWORD: string;
   DB_NAME: string;
   APP_TIMEZONE: string;
+  JWT_SECRET: string;
+  JWT_EXPIRES_IN_SECONDS: number;
+  COOKIE_SECURE: boolean;
 };
 
 export function validateStartupEnvironment(): Environment {
@@ -37,6 +42,21 @@ export function validateStartupEnvironment(): Environment {
     throw new Error("DB_PORT must be a valid TCP port");
   }
 
+  const jwtSecret = readRequired("JWT_SECRET");
+  if (jwtSecret.length < 32) {
+    throw new Error("JWT_SECRET must be at least 32 characters long");
+  }
+
+  const expiresInSeconds = Number(readRequired("JWT_EXPIRES_IN_SECONDS"));
+  if (!Number.isInteger(expiresInSeconds) || expiresInSeconds < 1) {
+    throw new Error("JWT_EXPIRES_IN_SECONDS must be a positive integer");
+  }
+
+  const secureValue = process.env.COOKIE_SECURE?.trim().toLowerCase();
+  if (secureValue && secureValue !== "true" && secureValue !== "false") {
+    throw new Error("COOKIE_SECURE must be true or false");
+  }
+
   return {
     DB_HOST: readRequired("DB_HOST"),
     DB_PORT: port,
@@ -44,6 +64,9 @@ export function validateStartupEnvironment(): Environment {
     DB_PASSWORD: readRequired("DB_PASSWORD"),
     DB_NAME: readRequired("DB_NAME"),
     APP_TIMEZONE: readRequired("APP_TIMEZONE"),
+    JWT_SECRET: jwtSecret,
+    JWT_EXPIRES_IN_SECONDS: expiresInSeconds,
+    COOKIE_SECURE: secureValue !== "false",
   };
 }
 
