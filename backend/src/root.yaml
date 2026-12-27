@@ -203,3 +203,16 @@ paths:
           description: Another user's notification
         "404":
           description: Not found
+  /requests/:id/ics:
+    get:
+      x-handler: handlers/requests#ics
+      summary: Download an APPROVED vacation as a calendar file (owner or validator)
+      responses:
+        "200":
+          description: An iCalendar file
+        "403":
+          description: Not the owner or a validator
+        "404":
+          description: Not found
+        "409":
+          description: Not approved

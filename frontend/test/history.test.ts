@@ -32,7 +32,7 @@ describe("HistoryTimeline", () => {
   });
 });
 
-describe("History button in the calendar details", () => {
+describe("buttons in the calendar details", () => {
   const item: CalendarItem = {
     id: "1",
     employee: { id: "a", name: "Dana" },
@@ -40,9 +40,14 @@ describe("History button in the calendar details", () => {
     days: 3,
     status: "APPROVED",
   };
-  const render = (role: Role, mine: boolean) =>
+  const render = (role: Role, mine: boolean, status = item.status) =>
     renderToString(
-      createSSRApp(CalendarDetails, { item, role, mine, busy: false }),
+      createSSRApp(CalendarDetails, {
+        item: { ...item, status },
+        role,
+        mine,
+        busy: false,
+      }),
     );
 
   it.each([
@@ -50,6 +55,13 @@ describe("History button in the calendar details", () => {
     ["a validator", "VALIDATOR", false, true],
     ["another requester", "REQUESTER", false, false],
   ] as const)("for %s", async (_who, role, mine, shown) => {
-    expect((await render(role, mine)).includes("History")).toBe(shown);
+    const html = await render(role, mine);
+
+    expect(html.includes("History")).toBe(shown);
+    expect(html.includes('href="/api/requests/1/ics"')).toBe(shown);
+  });
+
+  it("offers no calendar file for a pending request", async () => {
+    expect(await render("VALIDATOR", false, "PENDING")).not.toContain("/ics");
   });
 });

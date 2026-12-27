@@ -56,3 +56,8 @@ export async function fetchHistory(id: string): Promise<HistoryEntry[]> {
   );
   return data.entries;
 }
+
+// A plain link: the browser sends the cookie and saves the file.
+export function calendarFileUrl(id: string): string {
+  return `${api.defaults.baseURL}/requests/${id}/ics`;
+}

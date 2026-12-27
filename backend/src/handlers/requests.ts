@@ -1,4 +1,5 @@
 import { Response } from "commoneventframework";
+import type { APIGatewayProxyStructuredResultV2 } from "commoneventframework";
 import type { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import type { User } from "../entities/User.js";
 import type {
@@ -15,6 +16,7 @@ import {
   type RequestInput,
 } from "../services/vacationRequestService.js";
 import { getHistory } from "../services/historyService.js";
+import { exportRequest } from "../services/calendarExportService.js";
 import type { RequestFilter } from "../repositories/vacationRequestRepository.js";
 import { isUuid } from "../rules/isUuid.js";
 import {
@@ -226,4 +228,23 @@ export async function history(
   const id = event.pathParameters?.id ?? "";
   const entries = await getHistory(requireUser(user), id);
   return new Response(200, { entries });
+}
+
+export async function ics(
+  _input: unknown,
+  event: CommonEvent,
+  user?: User,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const id = event.pathParameters?.id ?? "";
+  const { fileName, content } = await exportRequest(requireUser(user), id);
+  // Not a CEF Response, which would turn the file into a JSON string.
+  return {
+    statusCode: 200,
+    headers: {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Cache-Control": "no-store",
+    },
+    body: content,
+  };
 }
