@@ -218,14 +218,16 @@ rules and the error class. Handlers never query the database.
 ### How one request flows: approve
 
 1. The browser sends `POST /api/requests/:id/approve` with the session cookie and
-   the header `X-Requested-With`.
+   the header `X-Requested-With`. The body holds the start and end date the
+   validator was looking at.
 2. The Vite proxy removes `/api` and sends it to port 8888.
 3. `index.ts` passes the event to the request pipeline.
 4. The pipeline checks the CSRF header, finds the route in `root.yaml`, reads the
    user from the cookie, checks the role, and runs the input parser.
 5. The handler calls the service.
 6. In one transaction, the service loads the request, checks that it is PENDING,
-   updates it only if it is still PENDING, and writes a history row.
+   updates it only if it is still PENDING with those dates, and writes a history
+   row.
 7. After the commit it publishes `RequestApproved`.
 8. A subscriber creates the notification. The service waits for it.
 9. The response goes back. An `AppError` becomes its status and code. Any other
@@ -263,6 +265,7 @@ retry. They are not commands, and there is no command bus.
 | A rejection needs a comment. | `rules/vacationRules.ts`, frontend dialog |
 | Only validators approve or reject. | `routeAccess` in `auth/requestPipeline.ts` |
 | Only PENDING requests are decided. | service, `UPDATE ... WHERE status = 'PENDING'` |
+| A decision is only for the dates the validator saw. | the same `UPDATE` also matches `start_date` and `end_date` |
 | Reason and comment are at most 500 characters. | input parsers in `handlers/requests.ts` |
 | Other requesters do not see your reason. | `rules/calendarRules.ts` from the calendar service |
 | History is seen by the owner and validators. | `rules/vacationRules.ts` |
@@ -272,8 +275,8 @@ retry. They are not commands, and there is no command bus.
 The frontend checks are only for comfort. The server decides.
 
 Status codes: 400 invalid input, 401 not logged in, 403 wrong role, not the owner
-or missing CSRF header, 404 not found, 409 overlap, no longer pending, or not
-approved (calendar file).
+or missing CSRF header, 404 not found, 409 overlap, no longer pending, dates
+changed since they were loaded, or not approved (calendar file).
 
 ## Extra features
 
@@ -336,6 +339,7 @@ approved (calendar file).
 | JWT in an HttpOnly, SameSite=Strict cookie, plus a CSRF header | A script injected into the page cannot read the token. The cost is that CSRF protection is needed. | Token in localStorage with an `Authorization` header. No CSRF risk, but a script can steal the token. |
 | A database exclusion constraint against overlaps | Two requests sent at the same moment can both pass a check in code. The database refuses the second one. | A lock per user, or a serializable transaction with retries. |
 | Conditional update: `WHERE status = 'PENDING'` | Two validators cannot both decide one request. The second gets 409. | A version column, or a row lock. |
+| Optimistic locking on the dates: a decision sends the dates the validator saw, and the update matches them | A validator never approves or rejects dates they did not see. They get 409 and decide again. | A pessimistic lock while the validator looks. The request could stay locked if the validator leaves. |
 | History written in the same transaction; notifications by event | A decision can never exist without its history row. A lost notification is less serious and must not undo a decision. | History by event too: simpler service, but history could be missing. |
 | The team limit warns and does not block | The validator knows things the app does not, such as who can cover. | Refuse the request or the approval. |
 | Access denied by default | A route that is not listed in `routeAccess` does not run. A test checks that every route in `root.yaml` is listed. | A check inside each handler. One forgotten check is a hole. |
@@ -350,8 +354,6 @@ Rules and features
 - The balance only warns. It never blocks a request or an approval.
 - A decision cannot be undone. Nobody can cancel an approved vacation.
 - A validator can still approve a pending request whose dates have passed.
-- If the owner edits a request after the validator loaded the page, the validator
-  approves the new dates without seeing them.
 - There is no screen to manage users, teams or allowances. Users come from the
   seed.
 - Editing and cancelling send no notification.
@@ -389,6 +391,20 @@ Running it
 - Frontend: 17 (10 high, 7 moderate), mostly in development tools such as
   `shadcn-vue` and `@vue/test-utils`. Without development tools: 4 high, all from
   `stylus`, an optional tool of Vite that is not part of the browser code.
+
+## What I found by testing by hand
+
+I have experience in development and in test automation, so I did not trust green tests alone. I used the app as two users at the same time and looked for edge cases. The automated tests were green each time:
+
+| What I found | What changed |
+|---|---|
+| On a busy day, the final Approve button did nothing. | Fixed. Component tests now click the real button. |
+| An employee could change the dates while the validator was approving. She approved dates she never saw. | The approval now includes the dates she saw. The server refuses if they changed. |
+| The app suggested a Friday and a Saturday as better vacation days. | Suggestions now need the same number of working days. |
+| The validator could not see how many days the employee has left. | The approve dialog shows the balance before and after, one value per line. |
+| Dates were shown as 2027-01-15. | All dates are shown as DD/MM/YYYY. |
+
+**Why the request is not locked:** my first idea was to lock the request while the validator decides. But if she opens the dialog and leaves, the request stays locked. So I chose optimistic locking: the employee can still edit, and the server refuses a decision on old dates. The result is the same: nobody approves something they did not see.
 
 ## How I used AI
 
