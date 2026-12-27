@@ -2,7 +2,6 @@
 import type { TeamLoad } from "@/api/types";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -10,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import type { ApprovalTarget } from "@/composables/useApproval";
 import { limitText } from "@/lib/capacity";
 import { formatDateRange } from "@/lib/dates";
@@ -35,7 +35,9 @@ defineEmits<{ close: []; confirm: [] }>();
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>Close</AlertDialogCancel>
-        <AlertDialogAction @click="$emit('confirm')">Approve</AlertDialogAction>
+        <!-- A plain button: AlertDialogAction closes first, and closing
+             clears what is being confirmed. -->
+        <Button @click="$emit('confirm')">Approve</Button>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
