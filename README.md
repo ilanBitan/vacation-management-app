@@ -387,4 +387,12 @@ Running it
 
 ## How I used AI
 
-TODO: written by Ilan
+I chose the main design: clean layers, business rules as pure functions, and domain events for side effects. I used AI chat assistants to discuss it, write the spec (CLAUDE.md), prepare the prompts and review the code. GitHub Copilot wrote most of the backend skeleton and login. Claude Code wrote the rest. I worked in small phases: a prompt, a report, a check, and then a commit.
+
+I also decided to keep the JWT in an HttpOnly cookie and not in localStorage, because the app holds personal data and different permissions.
+
+I did not want tests that are green for no reason. So for the main rules, the AI broke the code on purpose and showed that the right test failed.
+
+**Where I corrected the AI:** all tests passed, but I tested the app by hand. When I approved a request on a busy day, the dialog closed and the status stayed Pending. The dialog was closing before the approval was sent, and no test clicked the button. We fixed it and added tests that really click. I also noticed that the app suggested a Friday and a Saturday as vacation days, so now it suggests only ranges with the same number of working days.
+
+More examples are in AI_NOTES.md.
