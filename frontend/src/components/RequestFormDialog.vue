@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { reactive, ref, watch } from "vue";
 import { errorMessage } from "@/api/errors";
 import { createRequest, updateRequest } from "@/api/requests";
 import type { DateRange, VacationRequest } from "@/api/types";
@@ -37,6 +37,9 @@ const form = reactive({
 const fieldErrors = ref<RequestFormErrors>({});
 const serverError = ref("");
 const saving = ref(false);
+
+// The server's answer was about the old values.
+watch(form, () => (serverError.value = ""));
 
 function close() {
   if (!saving.value) {

@@ -1,3 +1,4 @@
+import { workingDaysOf } from "./balanceRules.js";
 import { addDays } from "./dates.js";
 import { rangesOverlap, type DateRange } from "./vacationRules.js";
 
@@ -33,20 +34,24 @@ export function reachesTeamLimit(away: number, limit: number): boolean {
   return away >= limit;
 }
 
-// Ranges of the same length that are quieter than the chosen one. The quietest
-// come first, then the ones closest to the chosen dates.
+// Ranges of the same length and the same number of working days that are quieter
+// than the chosen one, so a suggestion costs the same and is not a weekend
+// instead of a working day. The quietest come first, then the closest.
 export function suggestRanges({
   chosen,
   others,
   mine,
   today,
+  weekendDays,
 }: {
   chosen: DateRange;
   others: readonly DateRange[];
   mine: readonly DateRange[];
   today: string;
+  weekendDays: readonly number[];
 }): Suggestion[] {
   const chosenAway = busiestDayCount(chosen, others);
+  const chosenDays = workingDaysOf(chosen, weekendDays);
   const found: (Suggestion & { distance: number })[] = [];
 
   for (
@@ -62,6 +67,7 @@ export function suggestRanges({
     if (
       away < chosenAway &&
       range.startDate >= today &&
+      workingDaysOf(range, weekendDays) === chosenDays &&
       !mine.some((own) => rangesOverlap(own, range))
     ) {
       found.push({ ...range, away, distance: Math.abs(shift) });

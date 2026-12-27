@@ -2,7 +2,9 @@
 import { TriangleAlert } from "@lucide/vue";
 import type { YearCost } from "@/api/types";
 
-defineProps<{ years: YearCost[] }>();
+// "remaining" is what the server says is free for these dates. While editing,
+// that already includes the days the edited request holds.
+defineProps<{ years: YearCost[]; editing?: boolean }>();
 </script>
 
 <template>
@@ -20,8 +22,11 @@ defineProps<{ years: YearCost[] }>();
         aria-hidden="true"
       />
       <span v-if="cost.overBalance" class="font-medium">Warning: </span>
-      {{ cost.year }}: costs {{ cost.days }} working
-      {{ cost.days === 1 ? "day" : "days" }}, {{ cost.remaining }} remaining.
+      {{ cost.year }}: this request takes {{ cost.days }} working
+      {{ cost.days === 1 ? "day" : "days" }}. Available now{{
+        editing ? ", including the days it already holds" : ""
+      }}: {{ cost.remaining }}. Left after this request:
+      {{ cost.remaining - cost.days }}.
       <span v-if="cost.overBalance">
         This is over your balance. You can still save.
       </span>

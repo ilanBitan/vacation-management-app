@@ -29,5 +29,8 @@ defineProps<{ balances: Balance[] }>();
         </tr>
       </tbody>
     </table>
+    <p class="text-muted-foreground text-sm">
+      Weekends are not counted. Used includes approved future vacations.
+    </p>
   </section>
 </template>

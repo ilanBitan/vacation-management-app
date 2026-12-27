@@ -62,7 +62,7 @@ describe("notifications from domain events", () => {
       const { items, unreadCount } = await inbox(user);
       expect(unreadCount).toBe(1);
       expect(items[0]!.message).toBe(
-        "owner requested vacation: 2031-03-10 to 2031-03-12",
+        "owner requested vacation: 10/03/2031 to 12/03/2031",
       );
     }
     expect(await rows()).toHaveLength(2);
@@ -80,7 +80,7 @@ describe("notifications from domain events", () => {
 
     const { items } = await inbox(owner);
     expect(items.map((item) => item.message)).toEqual([
-      `Your vacation request for 2031-03-10 to 2031-03-12 was ${word}`,
+      `Your vacation request for 10/03/2031 to 12/03/2031 was ${word}`,
     ]);
     expect((await inbox(other)).items).toEqual([]);
   });

@@ -4,12 +4,15 @@ import {
   findUserById,
   findValidators,
 } from "../repositories/userRepository.js";
+import { formatDate } from "../rules/dates.js";
 import type { DomainEvent } from "./domainEvents.js";
 
 async function notificationsFor(event: DomainEvent) {
   const { startDate, endDate } = event;
   const dates =
-    startDate === endDate ? startDate : `${startDate} to ${endDate}`;
+    startDate === endDate
+      ? formatDate(startDate)
+      : `${formatDate(startDate)} to ${formatDate(endDate)}`;
 
   if (event.type === "RequestCreated") {
     const owner = await findUserById(event.ownerId);

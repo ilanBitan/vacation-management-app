@@ -2,7 +2,7 @@
 import type { ReviewItem } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { formatDateRange } from "@/lib/dates";
-import CalendarFileLink from "./CalendarFileLink.vue";
+import CalendarFileButton from "./CalendarFileButton.vue";
 import StatusBadge from "./StatusBadge.vue";
 
 defineProps<{ items: ReviewItem[]; busy: boolean }>();
@@ -72,7 +72,7 @@ defineEmits<{
             >
               History
             </Button>
-            <CalendarFileLink
+            <CalendarFileButton
               v-if="item.status === 'APPROVED'"
               :request-id="item.id"
               :label="`${item.employee.name}, ${formatDateRange(item.startDate, item.endDate)}`"

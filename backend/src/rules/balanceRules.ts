@@ -44,6 +44,17 @@ export function workingDaysIn(
   return count;
 }
 
+// The same count for a whole range, also when it runs into another year.
+export function workingDaysOf(
+  range: DateRange,
+  weekendDays: readonly number[],
+): number {
+  return yearsOf(range).reduce(
+    (sum, year) => sum + workingDaysIn(range, year, weekendDays),
+    0,
+  );
+}
+
 export function balanceFor(
   year: number,
   allowance: number,

@@ -5,7 +5,7 @@ import { errorMessage } from "@/api/errors";
 import { fetchMyRequests } from "@/api/requests";
 import type { Balance, VacationRequest } from "@/api/types";
 import BalanceSummary from "@/components/BalanceSummary.vue";
-import CalendarFileLink from "@/components/CalendarFileLink.vue";
+import CalendarFileButton from "@/components/CalendarFileButton.vue";
 import CancelRequestDialog from "@/components/CancelRequestDialog.vue";
 import ErrorMessage from "@/components/ErrorMessage.vue";
 import HistoryDialog from "@/components/HistoryDialog.vue";
@@ -110,7 +110,7 @@ onMounted(loadAll);
           >
             History
           </Button>
-          <CalendarFileLink
+          <CalendarFileButton
             v-if="request.status === 'APPROVED'"
             :request-id="request.id"
             :label="formatDateRange(request.startDate, request.endDate)"

@@ -26,7 +26,7 @@ const { result: capacity, error: capacityError } = useRangeLookup(
 </script>
 
 <template>
-  <CostNotice v-if="cost" :years="cost" />
+  <CostNotice v-if="cost" :years="cost" :editing="!!requestId" />
   <ErrorMessage :message="costError" />
   <CapacityNotice
     v-if="capacity"

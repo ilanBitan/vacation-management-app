@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CalendarItem } from "@/api/types";
-import { itemsOnDay, shortDay, WEEKDAYS } from "@/lib/calendar";
+import { dayLabel, itemsOnDay, WEEKDAYS } from "@/lib/calendar";
 import CalendarEntry from "./CalendarEntry.vue";
 
 const props = defineProps<{
@@ -59,7 +59,7 @@ function cell(day: string) {
               <span class="max-md:hidden" aria-hidden="true">
                 {{ Number(day.slice(8)) }}
               </span>
-              <span class="md:sr-only">{{ shortDay(day) }}</span>
+              <span class="md:sr-only">{{ dayLabel(day) }}</span>
               <span v-if="day === today"> Today</span>
             </time>
             <CalendarEntry
@@ -72,7 +72,7 @@ function cell(day: string) {
               v-if="cell(day).hidden"
               type="button"
               class="rounded text-left text-xs underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              :aria-label="`${cell(day).hidden} more on ${shortDay(day)}, show all`"
+              :aria-label="`${cell(day).hidden} more on ${dayLabel(day)}, show all`"
               @click="$emit('more', day)"
             >
               +{{ cell(day).hidden }} more

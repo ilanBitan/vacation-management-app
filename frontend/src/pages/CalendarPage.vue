@@ -21,18 +21,18 @@ import {
 import { useApproval } from "@/composables/useApproval";
 import { useCalendarItems } from "@/composables/useCalendarItems";
 import {
+  dayLabel,
   itemsOnDay,
   monthTitle,
   monthWeeks,
   shiftDate,
-  shortDay,
   todayLocal,
   weekDays,
   type CalendarView,
 } from "@/lib/calendar";
 import { parseCalendarQuery, toCalendarQuery } from "@/lib/calendarQuery";
 import { calendarStatuses } from "@/lib/calendarStatus";
-import { formatDateRange } from "@/lib/dates";
+import { formatDate, formatDateRange } from "@/lib/dates";
 import { useAuthStore } from "@/stores/auth";
 
 const MAX_PER_DAY_IN_MONTH = 3;
@@ -203,8 +203,10 @@ watch(
     <Dialog v-if="openDay" :open="true" @update:open="openDay = null">
       <DialogContent class="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{{ shortDay(openDay) }}</DialogTitle>
-          <DialogDescription>Everyone away on {{ openDay }}</DialogDescription>
+          <DialogTitle>{{ dayLabel(openDay) }}</DialogTitle>
+          <DialogDescription
+            >Everyone away on {{ formatDate(openDay) }}</DialogDescription
+          >
         </DialogHeader>
         <ul class="flex flex-col gap-2">
           <li v-for="item in itemsOnDay(items, openDay)" :key="item.id">

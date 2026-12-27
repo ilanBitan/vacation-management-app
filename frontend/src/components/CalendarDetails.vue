@@ -2,7 +2,7 @@
 import type { CalendarItem, Role } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { formatDateRange } from "@/lib/dates";
-import CalendarFileLink from "./CalendarFileLink.vue";
+import CalendarFileButton from "./CalendarFileButton.vue";
 import StatusBadge from "./StatusBadge.vue";
 
 defineProps<{
@@ -40,7 +40,7 @@ defineEmits<{ approve: []; reject: []; history: [] }>();
       >
         History
       </Button>
-      <CalendarFileLink
+      <CalendarFileButton
         v-if="item.status === 'APPROVED' && (mine || role === 'VALIDATOR')"
         :request-id="item.id"
         :label="`${item.employee.name}, ${formatDateRange(item.startDate, item.endDate)}`"

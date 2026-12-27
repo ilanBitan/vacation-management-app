@@ -32,7 +32,7 @@ describe("CapacityNotice", () => {
     });
     expect(html).toContain("Warning: 2 teammates are away");
     expect(html).toContain("You can still save");
-    expect(html).toContain("2031-03-07 to 2031-03-09");
+    expect(html).toContain("07/03/2031 to 09/03/2031");
   });
 });
 

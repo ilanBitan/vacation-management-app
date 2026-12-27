@@ -55,40 +55,66 @@ describe("reachesTeamLimit", () => {
   });
 });
 
+// Friday and Saturday.
+const weekendDays = [5, 6];
+
 describe("suggestRanges", () => {
   const busy = [range("2031-03-10", "2031-03-12")];
   const suggest = (mine = [] as typeof busy, today = "2031-01-01") =>
-    suggestRanges({ chosen, others: busy, mine, today });
+    suggestRanges({ chosen, others: busy, mine, today, weekendDays });
 
-  it("offers the three closest quieter ranges of the same length", () => {
+  it("offers the closest quieter ranges with as many working days", () => {
     expect(suggest()).toEqual([
-      { ...range("2031-03-07", "2031-03-09"), away: 0 },
-      { ...range("2031-03-13", "2031-03-15"), away: 0 },
-      { ...range("2031-03-06", "2031-03-08"), away: 0 },
+      { ...range("2031-03-04", "2031-03-06"), away: 0 },
+      { ...range("2031-03-16", "2031-03-18"), away: 0 },
+      { ...range("2031-03-03", "2031-03-05"), away: 0 },
+    ]);
+  });
+
+  // 8 and 9 January 2027 are a Friday and a Saturday, 10 January a Sunday.
+  it("never offers a weekend day instead of a working day", () => {
+    const day = range("2027-01-10", "2027-01-10");
+    const found = suggestRanges({
+      chosen: day,
+      others: [day],
+      mine: [],
+      today: "2027-01-01",
+      weekendDays,
+    });
+    expect(found.map((suggestion) => suggestion.startDate)).toEqual([
+      "2027-01-11",
+      "2027-01-12",
+      "2027-01-07",
     ]);
   });
 
   it("never starts before today, and allows today", () => {
-    expect(suggest([], "2031-03-13").map((found) => found.startDate)).toEqual([
-      "2031-03-13",
-      "2031-03-14",
-      "2031-03-15",
+    expect(suggest([], "2031-03-16").map((found) => found.startDate)).toEqual([
+      "2031-03-16",
+      "2031-03-17",
+      "2031-03-18",
     ]);
   });
 
   it("skips dates that overlap my own requests", () => {
     const mine = [range("2031-03-01", "2031-03-09")];
     expect(suggest(mine).map((found) => found.startDate)).toEqual([
-      "2031-03-13",
-      "2031-03-14",
-      "2031-03-15",
+      "2031-03-16",
+      "2031-03-17",
+      "2031-03-18",
     ]);
   });
 
   it("looks no further than 14 days away", () => {
     const longAbsence = [range("2031-02-01", "2031-03-23")];
     const found = (others: typeof busy) =>
-      suggestRanges({ chosen, others, mine: [], today: "2031-03-10" });
+      suggestRanges({
+        chosen,
+        others,
+        mine: [],
+        today: "2031-03-10",
+        weekendDays,
+      });
 
     // Starting on 24 March is exactly 14 days later.
     expect(found(longAbsence)).toEqual([
@@ -99,7 +125,13 @@ describe("suggestRanges", () => {
 
   it("offers nothing when nobody is away", () => {
     expect(
-      suggestRanges({ chosen, others: [], mine: [], today: "2031-01-01" }),
+      suggestRanges({
+        chosen,
+        others: [],
+        mine: [],
+        today: "2031-01-01",
+        weekendDays,
+      }),
     ).toEqual([]);
   });
 });

@@ -58,7 +58,7 @@ export async function getCapacity(
 
   const { manager } = await initializeDataSource();
   const mine = await findBlockingRequests(manager, userId);
-  const { APP_TIMEZONE } = validateStartupEnvironment();
+  const { APP_TIMEZONE, WEEKEND_DAYS } = validateStartupEnvironment();
   return {
     ...summary,
     suggestions: suggestRanges({
@@ -67,6 +67,7 @@ export async function getCapacity(
       // The request being edited does not stand in its own way.
       mine: mine.filter((request) => request.id !== editedRequestId),
       today: today(APP_TIMEZONE),
+      weekendDays: WEEKEND_DAYS,
     }),
   };
 }

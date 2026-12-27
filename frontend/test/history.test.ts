@@ -27,7 +27,7 @@ describe("HistoryTimeline", () => {
     );
 
     expect(html).toContain("Edited by Dana");
-    expect(html).toContain("2031-03-10 to 2031-03-12 changed to 2031-03-11");
+    expect(html).toContain("10/03/2031 to 12/03/2031 changed to 11/03/2031");
     expect(html).not.toContain("Reason changed");
   });
 });
@@ -58,10 +58,12 @@ describe("buttons in the calendar details", () => {
     const html = await render(role, mine);
 
     expect(html.includes("History")).toBe(shown);
-    expect(html.includes('href="/api/requests/1/ics"')).toBe(shown);
+    expect(html.includes("Add to calendar")).toBe(shown);
   });
 
   it("offers no calendar file for a pending request", async () => {
-    expect(await render("VALIDATOR", false, "PENDING")).not.toContain("/ics");
+    expect(await render("VALIDATOR", false, "PENDING")).not.toContain(
+      "Add to calendar",
+    );
   });
 });

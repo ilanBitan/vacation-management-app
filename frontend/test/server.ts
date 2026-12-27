@@ -14,11 +14,15 @@ export function userWithRole(role: Role): User {
 
 // Replaces only the network, so the real client and interceptors still run.
 export function respondWith(
-  reply: (url: string) => { status: number; data?: unknown },
+  reply: (url: string) => {
+    status: number;
+    data?: unknown;
+    headers?: Record<string, string>;
+  },
 ): void {
   const adapter: AxiosAdapter = (config) => {
-    const { status, data } = reply(config.url ?? "");
-    const response = { status, data, statusText: "", headers: {}, config };
+    const { status, data, headers = {} } = reply(config.url ?? "");
+    const response = { status, data, statusText: "", headers, config };
     return status < 400
       ? Promise.resolve(response)
       : Promise.reject(

@@ -57,7 +57,13 @@ export async function fetchHistory(id: string): Promise<HistoryEntry[]> {
   return data.entries;
 }
 
-// A plain link: the browser sends the cookie and saves the file.
-export function calendarFileUrl(id: string): string {
-  return `${api.defaults.baseURL}/requests/${id}/ics`;
+// Through the shared client, so an error is never saved as if it were the file.
+export async function fetchCalendarFile(
+  id: string,
+): Promise<{ name: string; content: string }> {
+  const { data, headers } = await api.get<string>(`/requests/${id}/ics`);
+  const name = /filename="([^"]+)"/.exec(
+    String(headers["content-disposition"]),
+  )?.[1];
+  return { name: name ?? "vacation.ics", content: data };
 }

@@ -63,6 +63,19 @@ describe("CalendarGrid", () => {
     },
   );
 
+  it("writes dates as DD/MM/YYYY, also in accessible labels", async () => {
+    const cells = await renderMonth(
+      "2027-01-01",
+      ["Ann", "Ben", "Cat", "Dan"].map((name) =>
+        item(name, "2027-01-10", "2027-01-10"),
+      ),
+    );
+    expect(cells.get("2027-01-10")).toContain("Sun 10/01/2027");
+    expect(cells.get("2027-01-10")).toContain(
+      'aria-label="1 more on Sun 10/01/2027, show all"',
+    );
+  });
+
   it("marks only today", async () => {
     const cells = await renderMonth("2027-01-01", []);
     expect(daysWith(cells, 'aria-current="date"')).toEqual(["2027-01-05"]);

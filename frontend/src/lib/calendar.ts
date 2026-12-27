@@ -1,5 +1,7 @@
 // Date math on YYYY-MM-DD strings. UTC is used only for the arithmetic: it has
 // no daylight saving, so no timezone can move a day.
+import { formatDate } from "./dates";
+
 export type CalendarView = "month" | "week";
 
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -72,10 +74,8 @@ export function shiftDate(
 export const monthTitle = (day: string) =>
   `${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
 
-export const shortDay = (day: string) =>
-  `${WEEKDAYS[weekdayOf(day)]} ${Number(day.slice(8))} ${MONTHS[
-    Number(day.slice(5, 7)) - 1
-  ]!.slice(0, 3)}`;
+export const dayLabel = (day: string) =>
+  `${WEEKDAYS[weekdayOf(day)]} ${formatDate(day)}`;
 
 export function itemsOnDay<T extends { startDate: string; endDate: string }>(
   items: readonly T[],
