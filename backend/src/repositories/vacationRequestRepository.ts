@@ -1,4 +1,5 @@
 import { In, type EntityManager } from "typeorm";
+import type { DateRange } from "../rules/vacationRules.js";
 import { User } from "../entities/User.js";
 import {
   VacationRequest,
@@ -95,4 +96,25 @@ export async function findRequestPage(
     employeeName: raw[index]!.employee_name,
   }));
   return { rows, total };
+}
+
+// Every request that holds at least one day of the range, with the employee name
+// in the same query. Only the id and name of the user are read.
+export function findRequestsInRange(
+  manager: EntityManager,
+  { startDate, endDate }: DateRange,
+): Promise<VacationRequest[]> {
+  return manager
+    .createQueryBuilder(VacationRequest, "request")
+    .innerJoin("request.user", "employee")
+    .addSelect(["employee.id", "employee.name"])
+    .where("request.status IN (:...statuses)", {
+      statuses: ["PENDING", "APPROVED"],
+    })
+    .andWhere("request.startDate <= :endDate", { endDate })
+    .andWhere("request.endDate >= :startDate", { startDate })
+    .orderBy("request.startDate", "ASC")
+    .addOrderBy("employee.name", "ASC")
+    .addOrderBy("request.id", "ASC")
+    .getMany();
 }

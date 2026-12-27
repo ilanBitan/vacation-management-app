@@ -17,7 +17,7 @@ import {
 } from "../services/vacationRequestService.js";
 import type { RequestFilter } from "../repositories/vacationRequestRepository.js";
 import { isUuid } from "../rules/isUuid.js";
-import { invalidInput, readJsonObject } from "./input.js";
+import { decodeQuery, invalidInput, readJsonObject } from "./input.js";
 
 const MAX_REASON_LENGTH = 500;
 const MAX_COMMENT_LENGTH = 500;
@@ -38,18 +38,6 @@ type DecisionInput = { comment: string | null };
 function parseCount(value: string, max: number): number | undefined {
   const count = /^\d+$/.test(value) ? Number(value) : 0;
   return count >= 1 && count <= max ? count : undefined;
-}
-
-// The CEF local server leaves query values URL-encoded.
-function decodeQuery(value: string | undefined): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
 }
 
 export function parseListInput(event: CommonEvent): RequestFilter | Response {

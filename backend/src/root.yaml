@@ -121,3 +121,13 @@ paths:
       responses:
         "200":
           description: Id and name of each requester
+  /calendar:
+    get:
+      x-handler: handlers/calendar#show
+      x-inputParser: handlers/calendar#parseCalendarInput
+      summary: Pending and approved vacations touching a date range
+      responses:
+        "200":
+          description: Vacations, ordered by start date and employee name
+        "400":
+          description: Invalid range

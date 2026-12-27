@@ -1,49 +1,30 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { APIGatewayProxyStructuredResultV2 } from "commoneventframework";
 import { DataSource } from "typeorm";
-import { AUTH_COOKIE_NAME } from "../src/auth/cookies.js";
-import { createAuthToken } from "../src/auth/jwt.js";
 import { routeAccess } from "../src/auth/requestPipeline.js";
 import { validateTestEnvironment } from "../src/config/env.js";
 import { today } from "../src/config/today.js";
 import { initializeDataSource } from "../src/data-source.js";
 import { RequestHistory } from "../src/entities/RequestHistory.js";
-import { User, type UserRole } from "../src/entities/User.js";
+import type { User } from "../src/entities/User.js";
 import {
   VacationRequest,
   type VacationStatus,
 } from "../src/entities/VacationRequest.js";
 import { send } from "./http.js";
+import {
+  addRequest,
+  addUser,
+  cookieFor,
+  expectError,
+  json as parseBody,
+} from "./fixtures.js";
 
 let dataSource: DataSource;
 let timeZone: string;
 let requester: User;
 let other: User;
 let validator: User;
-
-function addUser(name: string, role: UserRole): Promise<User> {
-  return dataSource.getRepository(User).save({
-    name,
-    email: `${name}@example.com`,
-    passwordHash: "not-used",
-    role,
-    annualAllowance: 20,
-  });
-}
-
-function addRequest(
-  user: User,
-  startDate: string,
-  endDate: string,
-  status: VacationStatus = "PENDING",
-): Promise<VacationRequest> {
-  return dataSource
-    .getRepository(VacationRequest)
-    .save({ userId: user.id, startDate, endDate, status, reason: null });
-}
-
-const cookieFor = (user: User) =>
-  `${AUTH_COOKIE_NAME}=${createAuthToken(user.id)}`;
 
 function create(body: object, user: User = requester) {
   return send("/requests", "POST", {
@@ -72,16 +53,7 @@ type ResponseBody = {
 };
 
 const json = (response: APIGatewayProxyStructuredResultV2) =>
-  JSON.parse(response.body ?? "") as ResponseBody;
-
-function expectError(
-  response: APIGatewayProxyStructuredResultV2,
-  status: number,
-  code: string,
-): void {
-  expect(response.statusCode).toBe(status);
-  expect(json(response).error.code).toBe(code);
-}
+  parseBody<ResponseBody>(response);
 
 const requestRows = () => dataSource.getRepository(VacationRequest).find();
 const historyRows = () => dataSource.getRepository(RequestHistory).find();
