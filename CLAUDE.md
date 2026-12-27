@@ -18,13 +18,13 @@ Home assignment for a Full Stack Engineer role. The author must be able to expla
 - `/backend` and `/frontend` each have their own package.json and start on their own.
 
 ## Architecture
-Browser -> Vue app -> Axios -> Vite dev proxy (`/api`) -> CEF local server -> handler -> service -> repository (TypeORM) -> PostgreSQL
+Browser -> Vue app -> Axios -> Vite dev proxy (`/api`) -> CEF local server -> request pipeline -> handler -> service -> repository (TypeORM) -> PostgreSQL
 
 The service calls pure rule functions before saving, and publishes a domain event after the transaction commits.
 
 ```
 backend/src/
-  index.ts        entry point: build event, authenticate, check role, run handler, map errors
+  index.ts        entry point: load .env, run the request pipeline, map errors, start the local server
   root.yaml       routes (OpenAPI + x-handler + x-inputParser)
   generated/      created by cef-gen-handlers, never edited by hand
   handlers/       thin: read input, call a service, return a result
@@ -34,7 +34,8 @@ backend/src/
   events/         small typed publisher and its subscribers
   entities/       TypeORM entities
   migrations/     schema and constraints
-  auth/           JWT and password hashing
+  auth/           request pipeline (CSRF, login, role, run the handler), cookies, JWT, password hashing
+  config/         settings from the environment, and "today"
   errors/         AppError with status and code
   seeds/          demo users and requests
 backend/test/     unit and integration tests
@@ -44,6 +45,8 @@ frontend/src/
   router/         routes and guards
   pages/          Login, MyRequests, Review, Calendar
   components/     shared components; ui/ holds shadcn-vue
+  composables/    state shared between pages
+  lib/            small pure helpers (dates, calendar, form checks)
 ```
 
 ## Domain events
@@ -61,7 +64,8 @@ frontend/src/
 - `cef-build` bundles to `dist/index.js`. Start locally with `node dist/index.js --local` (port 8888).
 - An input parser that returns a `Response` stops the request. Use this for 400 errors.
 - Allowed CORS methods are OPTIONS, GET, POST, PUT, DELETE. Do not use PATCH.
-- The framework adds built-in routes that need no login: `/doc`, `/doc/spec`, `/context`, `/dependencies`, `/info`, `/parameter-store/flush`, `/parameter-store/reload`. Our entry point must authenticate BEFORE running any handler, so these are protected too. The public routes are `POST /auth/login` and `POST /auth/logout`.
+- The framework adds built-in routes that need no login: `/doc`, `/doc/spec`, `/context`, `/dependencies`, `/info`, `/parameter-store/flush`, `/parameter-store/reload`. Our request pipeline authenticates BEFORE running any handler. `/doc` and `/doc/spec` need a login; the other built-ins answer 404. The public routes are `POST /auth/login` and `POST /auth/logout`.
+- Access is denied by default: every route in `root.yaml` must be listed in `routeAccess` (`auth/requestPipeline.ts`).
 - The generated entry point returns raw errors with status 500. Replace this: map AppError to its status, log unknown errors, and return a generic message.
 - The bundler does not emit decorator metadata. Every TypeORM column needs an explicit type, for example `@Column({ type: "varchar" })`. `@Column()` alone crashes at startup.
 - Create one TypeORM DataSource and reuse it between calls, as a warm Lambda would.
@@ -70,14 +74,14 @@ frontend/src/
 The JWT is stored in an HttpOnly cookie, not in localStorage, so a script injected into the page cannot read it. The cost is that we need CSRF protection.
 - Cookie: HttpOnly; Secure; SameSite=Strict; Path=/, same lifetime as the JWT. Secure is controlled by COOKIE_SECURE: true by default, false only for local HTTP.
 - Never return the token in a response body or store it in the frontend.
-- CSRF: every POST, PUT and DELETE, including login, needs the header X-Requested-With: XMLHttpRequest. Otherwise 403. Axios sends it by default.
+- CSRF: every POST, PUT and DELETE, including login, needs the header X-Requested-With: XMLHttpRequest. Otherwise 403. Axios does NOT send it by default; `frontend/src/api/client.ts` sets it.
 - On the CEF local server event.cookies is empty. Read cookies in one helper: event.cookies if it has values, otherwise parse event.headers.cookie.
 - The CEF local server does not URL-decode query values. Decode them in the input parser.
 - The app calls GET /auth/me on page load. On 401 it goes to login.
 - Logout clears the cookie. The JWT stays valid until it expires, so keep it short (known limitation).
 
 ## Data model
-- `users`: id, name, email (unique), password_hash, role (REQUESTER | VALIDATOR), annual_allowance
+- `users`: id, name, email (unique), password_hash, role (REQUESTER | VALIDATOR), annual_allowance, created_at, updated_at
 - `vacation_requests`: id, user_id, start_date (date), end_date (date), reason (nullable), status (PENDING | APPROVED | REJECTED | CANCELLED), decision_comment, decided_by, decided_at, created_at, updated_at
 - `request_history`: id, request_id, actor_id, action, details (jsonb), created_at
 - `notifications`: id, user_id, request_id, message, read_at, created_at
@@ -87,6 +91,20 @@ Dates are plain `YYYY-MM-DD` strings everywhere. Do not convert them to JavaScri
 Use migrations, never `synchronize: true`. Database constraints back up the service:
 - CHECK `end_date >= start_date`
 - An exclusion constraint on `user_id` and `daterange(start_date, end_date, '[]')` for PENDING and APPROVED rows (needs the `btree_gist` extension). It stops two simultaneous requests from creating an overlap.
+
+## Settings
+Read from `backend/.env` (the backend must start from `/backend`). See `backend/.env.example`.
+
+| Name | Required | Meaning |
+|---|---|---|
+| DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME | yes | PostgreSQL connection; the password cannot be empty |
+| TEST_DB_NAME | tests | must end with `_test` |
+| APP_TIMEZONE | yes | decides what "today" is |
+| JWT_SECRET | yes | at least 32 characters |
+| JWT_EXPIRES_IN_SECONDS | yes | lifetime of the JWT and the cookie |
+| COOKIE_SECURE | no, default true | false only for local HTTP |
+| TEAM_MAX_AWAY | no, default 2 | warn when this many teammates are already away |
+| WEEKEND_DAYS | no, default FRI,SAT | days not counted in the balance |
 
 ## Business rules
 1. End date is on or after start date. A one-day vacation is allowed.
@@ -113,13 +131,23 @@ Status codes: 400 invalid input, 401 not logged in, 403 wrong role or not the ow
 | GET | /requests?status=&userId=&page=&pageSize= | validator |
 | POST | /requests/:id/approve | validator |
 | POST | /requests/:id/reject | validator |
+| GET | /requests/:id/history | owner or validator |
+| GET | /requests/:id/ics | owner or validator |
+| GET | /requests/:id/capacity | validator |
+| GET | /capacity?from=&to=&requestId= | requester |
+| GET | /balance | requester |
+| GET | /balance/cost?from=&to=&requestId= | requester |
 | GET | /users | validator |
 | GET | /calendar?from=&to= | any user |
+| GET | /notifications | any user (own only) |
+| POST | /notifications/:id/read | any user (own only) |
+| POST | /notifications/read-all | any user (own only) |
+| GET | /doc, /doc/spec | any user |
 
-The calendar endpoint returns every PENDING or APPROVED request that touches the range, including ones that start before it or end after it. It does not return the private reason to other requesters.
+The calendar endpoint returns every PENDING or APPROVED request that touches the range, including ones that start before it or end after it. It does not return the private reason to other requesters. The range can be at most 62 days.
 
 ## Our five extra features
-1. **Team capacity warning**: shows how many teammates are away on the chosen dates, warns above a limit, and suggests nearby dates with fewer people away.
+1. **Team capacity warning**: shows how many teammates are away on the chosen dates, warns when the limit is reached, and suggests nearby dates with fewer people away.
 2. **Vacation balance**: allowance, used, pending and remaining working days per year. Working days follow a `WEEKEND_DAYS` setting. Public holidays are not counted (known limitation).
 3. **Request history**: a timeline of who did what and when. Written in the same transaction as the change.
 4. **In-app notifications**: the requester is told about a decision, validators about a new request. Created by domain event subscribers.
