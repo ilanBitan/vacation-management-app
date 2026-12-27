@@ -4,6 +4,11 @@ import { initializeDataSource } from "../src/data-source.js";
 import { validateTestEnvironment } from "../src/config/env.js";
 import { seedDatabase } from "../src/seeds/seed.js";
 import { User } from "../src/entities/User.js";
+import { today } from "../src/config/today.js";
+import { RequestHistory } from "../src/entities/RequestHistory.js";
+import { VacationRequest } from "../src/entities/VacationRequest.js";
+import { addDays } from "../src/rules/dates.js";
+import { demoRequestId } from "../src/seeds/demoRequests.js";
 
 let dataSource: DataSource;
 
@@ -149,23 +154,84 @@ describe("Phase 1 database behavior", () => {
       name: "InitialSchema1730000000000",
     });
   });
+});
 
-  it("seed is safe to run twice and gives exactly four demo users", async () => {
+describe("demo data", () => {
+  const demoEmails = [
+    "amit",
+    "dana",
+    "lior",
+    "maya",
+    "noa",
+    "tamar",
+    "yossi",
+  ].map((name) => `${name}@example.com`);
+
+  const requests = () =>
+    dataSource.getRepository(VacationRequest).find({ order: { id: "ASC" } });
+
+  const todayDate = () => today(validateTestEnvironment().APP_TIMEZONE);
+
+  it("seed is safe to run twice and gives the seven demo users", async () => {
+    await seedDatabase();
+    const first = await requests();
+    await seedDatabase();
+
+    const users = await dataSource.getRepository(User).find();
+    expect(users.map((user) => user.email).sort()).toEqual(demoEmails);
+    expect(new Set(users.map((user) => user.passwordHash)).size).toBe(7);
+    expect(await requests()).toEqual(first);
+    expect(first).toHaveLength(10);
+  });
+
+  it("puts approved, pending and rejected requests ahead of today", async () => {
+    await seedDatabase();
+    const rows = await requests();
+
+    expect(new Set(rows.map((row) => row.status))).toEqual(
+      new Set(["APPROVED", "PENDING", "REJECTED"]),
+    );
+    expect(rows.every((row) => row.startDate > todayDate())).toBe(true);
+    const day = addDays(todayDate(), 16);
+    const away = rows.filter(
+      (row) =>
+        row.status !== "REJECTED" && row.startDate <= day && day <= row.endDate,
+    );
+    expect(away.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("writes a history row for every creation and decision", async () => {
     await seedDatabase();
     await seedDatabase();
 
-    const repository = dataSource.getRepository(User);
-    const users = await repository.find({
-      where: [
-        { email: "dana@example.com" },
-        { email: "yossi@example.com" },
-        { email: "maya@example.com" },
-        { email: "noa@example.com" },
-      ],
+    const rows = await requests();
+    const decided = rows.filter((row) => row.status !== "PENDING").length;
+    expect(await dataSource.getRepository(RequestHistory).count()).toBe(
+      rows.length + decided,
+    );
+  });
+
+  it("leaves a user's own request alone and skips the clashing demo", async () => {
+    const [dana] = (await seedDatabase()).filter((u) => u.name === "Dana");
+    await dataSource.query(
+      'TRUNCATE TABLE "request_history", "vacation_requests" CASCADE',
+    );
+    const own = await dataSource.getRepository(VacationRequest).save({
+      userId: dana!.id,
+      startDate: addDays(todayDate(), 15),
+      endDate: addDays(todayDate(), 15),
+      reason: "mine",
+      status: "PENDING",
     });
-    expect(users).toHaveLength(4);
-    expect(await repository.count()).toBe(4);
-    const passwordHashes = new Set(users.map((user) => user.passwordHash));
-    expect(passwordHashes.size).toBe(4);
+
+    await seedDatabase();
+    const rows = await requests();
+
+    expect(rows.find((row) => row.id === own.id)).toEqual(
+      await dataSource.getRepository(VacationRequest).findOneBy({ id: own.id }),
+    );
+    expect(rows.find((row) => row.id === own.id)?.reason).toBe("mine");
+    expect(rows.map((row) => row.id)).not.toContain(demoRequestId(1));
+    expect(rows).toHaveLength(10);
   });
 });

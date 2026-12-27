@@ -2,6 +2,9 @@ import "reflect-metadata";
 import { initializeDataSource } from "../data-source.js";
 import { User, UserRole } from "../entities/User.js";
 import { hashPassword } from "../auth/password.js";
+import { validateStartupEnvironment } from "../config/env.js";
+import { today } from "../config/today.js";
+import { seedDemoRequests } from "./demoRequests.js";
 
 const demoUsers: ReadonlyArray<{
   name: string;
@@ -11,6 +14,9 @@ const demoUsers: ReadonlyArray<{
   { name: "Dana", email: "dana@example.com", role: "REQUESTER" },
   { name: "Yossi", email: "yossi@example.com", role: "REQUESTER" },
   { name: "Maya", email: "maya@example.com", role: "REQUESTER" },
+  { name: "Amit", email: "amit@example.com", role: "REQUESTER" },
+  { name: "Lior", email: "lior@example.com", role: "REQUESTER" },
+  { name: "Tamar", email: "tamar@example.com", role: "REQUESTER" },
   { name: "Noa", email: "noa@example.com", role: "VALIDATOR" },
 ];
 
@@ -40,6 +46,9 @@ export async function seedDatabase(): Promise<User[]> {
     seeded.push(await repository.save(user));
   }
 
+  const { APP_TIMEZONE } = validateStartupEnvironment();
+  await seedDemoRequests(dataSource, seeded, today(APP_TIMEZONE));
+
   return seeded;
 }
 
@@ -49,7 +58,7 @@ if (
 ) {
   seedDatabase()
     .then(async (users) => {
-      console.log(`Seeded ${users.length} demo users`);
+      console.log(`Seeded ${users.length} demo users and demo requests`);
       await (await import("../data-source.js")).getDataSource().destroy();
     })
     .catch((error: unknown) => {
