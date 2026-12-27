@@ -35,18 +35,37 @@ type Checks = {
   // Null makes that check fail.
   away: number | null;
   left: number | null;
+  // Every decision is refused because the dates have changed.
+  changed?: boolean;
+  years?: number[];
 };
+
+const CHANGED =
+  "The employee changed the dates of this request. Check the new dates and decide again.";
+// What the last page sent, and how often it loaded its list.
+let sent: unknown[] = [];
+let listLoads = 0;
 
 // Mounts the page, and returns the approve requests it sends.
 async function open(
   page: Component,
   name: string,
-  { away, left }: Checks = { away: 2, left: 5 },
+  { away, left, changed, years = [2031] }: Checks = { away: 2, left: 5 },
 ): Promise<string[]> {
   const approvals: string[] = [];
-  respondWith((url) => {
-    if (url.endsWith("/approve")) {
+  sent = [];
+  listLoads = 0;
+  respondWith((url, body) => {
+    if (url.endsWith("/approve") || url.endsWith("/reject")) {
       approvals.push(url);
+      sent.push(JSON.parse(String(body)));
+      if (changed) {
+        const error = { code: "REQUEST_CHANGED", message: CHANGED };
+        return { status: 409, data: { error } };
+      }
+    }
+    if (url === "/requests" || url === "/calendar") {
+      listLoads++;
     }
     if (url.endsWith("/capacity")) {
       return away === null
@@ -55,10 +74,12 @@ async function open(
     }
     if (url.endsWith("/balance")) {
       // Only the chosen request has this balance.
-      const year = { year: 2031, days: 3, available: 8, left };
+      const data = {
+        years: years.map((year) => ({ year, days: 3, available: 8, left })),
+      };
       return left === null || url !== "/requests/request-2/balance"
         ? { status: 500 }
-        : { status: 200, data: { years: [year] } };
+        : { status: 200, data };
     }
     return {
       status: 200,
@@ -105,6 +126,7 @@ const pages = [
     page: ReviewPage,
     name: "review",
     startApproving: () => click('[aria-label^="Approve request of Yossi"]'),
+    startRejecting: () => click('[aria-label^="Reject request of Yossi"]'),
   },
   {
     from: "the calendar",
@@ -117,6 +139,13 @@ const pages = [
         .click();
       await flushPromises();
       await click('[role="dialog"] button', "Approve");
+    },
+    startRejecting: async () => {
+      document.body
+        .querySelector<HTMLElement>('[title="Yossi, Pending"]')!
+        .click();
+      await flushPromises();
+      await click('[role="dialog"] button', "Reject");
     },
   },
 ];
@@ -147,17 +176,90 @@ describe.each(pages)("Approving, from $from", (from) => {
     },
   );
 
-  it("shows the employee, the dates, the balance and the team load", async () => {
+  // Every label in the dialog with the value beside it.
+  const rows = () =>
+    [...confirmation()!.querySelectorAll("dt")].map((label) =>
+      [label, label.nextElementSibling!].map((cell) =>
+        cell.textContent.replace(/\s+/g, " ").trim(),
+      ),
+    );
+  const headings = () =>
+    [...confirmation()!.querySelectorAll("h3")].map((h) => h.textContent);
+
+  it("shows each value with its label, in order", async () => {
     await open(from.page, from.name, { away: 1, left: 5 });
     await from.startApproving();
 
-    expect(dialogText()).toContain("Yossi, 10/03/2031 to 12/03/2031.");
-    expect(dialogText()).toContain(
-      "2031: this request takes 3 working days. Available before it: 8. Left after it: 5.",
-    );
-    expect(dialogText()).toContain(
-      "1 teammate is away on the busiest day. The team limit is 2.",
-    );
+    expect(rows()).toEqual([
+      ["Employee", "Yossi"],
+      ["Dates", "10/03/2031 to 12/03/2031"],
+      ["This request", "3 working days"],
+      ["Available now", "8"],
+      ["Left after approval", "5"],
+      ["Teammates away", "1 (team limit 2)"],
+    ]);
+    expect(headings()).toEqual([]);
+  });
+
+  it("repeats the balance under each year, and marks a shortfall", async () => {
+    await open(from.page, from.name, {
+      away: 0,
+      left: -1,
+      years: [2031, 2032],
+    });
+    await from.startApproving();
+
+    expect(headings()).toEqual(["2031", "2032"]);
+    expect(rows().filter(([label]) => label!.includes("Left"))).toEqual([
+      ["Warning: Left after approval", "-1"],
+      ["Warning: Left after approval", "-1"],
+    ]);
+  });
+
+  it("sends the dates the validator saw", async () => {
+    await open(from.page, from.name);
+    await from.startApproving();
+    await click('[role="alertdialog"] button', "Approve");
+
+    expect(sent).toEqual([{ startDate: "2031-03-10", endDate: "2031-03-12" }]);
+  });
+
+  it("says that the dates changed, and reloads, on approve", async () => {
+    await open(from.page, from.name, { away: 0, left: 5, changed: true });
+    await from.startApproving();
+    const before = listLoads;
+
+    await click('[role="alertdialog"] button', "Approve");
+
+    expect(confirmation()).toBeNull();
+    expect(document.body.textContent).toContain(CHANGED);
+    expect(listLoads).toBe(before + 1);
+  });
+
+  it("says that the dates changed, and reloads, on reject", async () => {
+    await open(from.page, from.name, { away: 0, left: 5, changed: true });
+    await from.startRejecting();
+    const before = listLoads;
+
+    const comment = document.body.querySelector("textarea")!;
+    comment.value = "No cover";
+    comment.dispatchEvent(new Event("input"));
+    await flushPromises();
+    comment
+      .closest("form")!
+      .dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+
+    expect(sent).toEqual([
+      {
+        startDate: "2031-03-10",
+        endDate: "2031-03-12",
+        comment: "No cover",
+      },
+    ]);
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.textContent).toContain(CHANGED);
+    expect(listLoads).toBe(before + 1);
   });
 
   it("says which check could not be loaded", async () => {

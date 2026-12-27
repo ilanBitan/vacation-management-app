@@ -39,7 +39,11 @@ const STATUSES: readonly string[] = [
   "CANCELLED",
 ] satisfies VacationStatus[];
 
-type DecisionInput = { comment: string | null };
+type DecisionInput = {
+  startDate: string;
+  endDate: string;
+  comment: string | null;
+};
 
 // Returns undefined unless the text is a whole number from 1 to max.
 function parseCount(value: string, max: number): number | undefined {
@@ -80,12 +84,14 @@ export function parseListInput(event: CommonEvent): RequestFilter | Response {
 export function parseDecisionInput(
   event: CommonEvent,
 ): DecisionInput | Response {
-  // Approving needs no body at all.
   const body = event.body ? readJsonObject(event) : {};
   if (!body) {
     return invalidInput("Body must be a JSON object");
   }
-  const { comment } = body;
+  const { startDate, endDate, comment } = body;
+  if (typeof startDate !== "string" || typeof endDate !== "string") {
+    return invalidInput("Start date and end date are required");
+  }
   if (
     comment !== undefined &&
     comment !== null &&
@@ -100,7 +106,7 @@ export function parseDecisionInput(
       `Comment can be at most ${MAX_COMMENT_LENGTH} characters`,
     );
   }
-  return { comment: trimmed };
+  return { startDate, endDate, comment: trimmed };
 }
 
 export function parseRequestInput(event: CommonEvent): RequestInput | Response {
@@ -190,17 +196,12 @@ export async function list(filter: RequestFilter): Promise<Response> {
 
 async function decide(
   status: "APPROVED" | "REJECTED",
-  { comment }: DecisionInput,
+  input: DecisionInput,
   event: CommonEvent,
   user?: User,
 ): Promise<Response> {
   const id = event.pathParameters?.id ?? "";
-  const request = await decideRequest(
-    requireUser(user).id,
-    id,
-    status,
-    comment,
-  );
+  const request = await decideRequest(requireUser(user).id, id, status, input);
   return new Response(200, { request: toRequestView(request) });
 }
 

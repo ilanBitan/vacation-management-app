@@ -54,6 +54,7 @@ async function createEditAndApprove(): Promise<string> {
   });
   await send(`/requests/${id}/approve`, "POST", {
     cookie: cookieFor(validator),
+    body: JSON.stringify(dates("2031-03-11", "2031-03-13")),
   });
   return id;
 }

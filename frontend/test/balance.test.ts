@@ -8,7 +8,10 @@ import CostNotice from "@/components/CostNotice.vue";
 const render = (years: YearCost[], editing = false) =>
   renderToString(createSSRApp(CostNotice, { years, editing }));
 const text = (html: string) =>
-  html.replace(/<!--.*?-->|<[^>]*>/g, "").replace(/\s+/g, " ");
+  html
+    .replace(/<!--.*?-->/g, "")
+    .replace(/<[^>]*>|\s+/g, " ")
+    .replace(/ +/g, " ");
 
 describe("CostNotice", () => {
   it("shows the cost of each year without a warning", async () => {
@@ -27,22 +30,25 @@ describe("CostNotice", () => {
     ]);
     expect(html).toContain("Warning");
     expect(html).toContain("over your balance");
+    expect(text(html)).toContain("Warning: Left after approval -1");
   });
 });
 
 describe("what the chosen dates do to the balance", () => {
   const cost = [{ year: 2030, days: 1, remaining: 18, overBalance: false }];
 
-  it("says what is available now and what will be left", async () => {
+  it("shows each value next to its label", async () => {
     const shown = text(await render(cost));
-    expect(shown).toContain("this request takes 1 working day.");
-    expect(shown).toContain("Available now: 18.");
-    expect(shown).toContain("Left after this request: 17.");
+    expect(shown).toContain("This request 1 working day");
+    expect(shown).toContain("Available now 18");
+    expect(shown).toContain("Left after approval 17");
+    // One year needs no heading.
+    expect(shown).not.toContain("2030");
   });
 
   it("says that an edit counts the days it already holds", async () => {
     expect(text(await render(cost, true))).toContain(
-      "Available now, including the days it already holds: 18.",
+      "Available now includes the days this request already holds.",
     );
   });
 

@@ -5,6 +5,7 @@ import { routeAccess } from "../src/auth/requestPipeline.js";
 import { validateTestEnvironment } from "../src/config/env.js";
 import { today } from "../src/config/today.js";
 import { initializeDataSource } from "../src/data-source.js";
+import { Notification } from "../src/entities/Notification.js";
 import { RequestHistory } from "../src/entities/RequestHistory.js";
 import type { User } from "../src/entities/User.js";
 import {
@@ -708,7 +709,7 @@ function decide(
   user: User = validator,
 ) {
   return send(`/requests/${id}/${action}`, "POST", {
-    body: body ? JSON.stringify(body) : null,
+    body: JSON.stringify({ ...dates("2099-03-10", "2099-03-15"), ...body }),
     cookie: cookieFor(user),
   });
 }
@@ -842,6 +843,106 @@ describe("POST /requests/:id/approve and /reject", () => {
       await lock.release();
     }
   });
+
+  describe.each(["approve", "reject"] as const)(
+    "%s of dates the validator did not see",
+    (action) => {
+      const body = { comment: "No" };
+      const newEnd = () =>
+        send(`/requests/${requestId}`, "PUT", {
+          cookie: cookieFor(requester),
+          body: JSON.stringify(dates("2099-03-10", "2099-03-17")),
+        });
+      let requestId: string;
+
+      beforeEach(async () => {
+        requestId = (await addOwnRequest()).id;
+      });
+
+      async function expectNothingSaved() {
+        expect(await storedRequest(requestId)).toMatchObject({
+          endDate: "2099-03-17",
+          status: "PENDING",
+          decisionComment: null,
+          decidedBy: null,
+          decidedAt: null,
+        });
+        const actions = (await historyRows()).map((row) => row.action);
+        expect(actions).not.toContain("APPROVED");
+        expect(actions).not.toContain("REJECTED");
+        expect(await dataSource.getRepository(Notification).count()).toBe(0);
+      }
+
+      it("is refused after the owner changed them", async () => {
+        expect((await newEnd()).statusCode).toBe(200);
+
+        expectError(
+          await decide(action, requestId, body),
+          409,
+          "REQUEST_CHANGED",
+        );
+        await expectNothingSaved();
+      });
+
+      it("is refused when they change between the read and the update", async () => {
+        const editor = dataSource.createQueryRunner();
+        await editor.startTransaction();
+        try {
+          await editor.query(
+            "UPDATE vacation_requests SET end_date = '2099-03-17' WHERE id = $1",
+            [requestId],
+          );
+          // The decision still reads the old dates, then waits to update.
+          const pending = decide(action, requestId, body);
+          await waitForBlockedQuery();
+          await editor.commitTransaction();
+
+          expectError(await pending, 409, "REQUEST_CHANGED");
+          await expectNothingSaved();
+        } finally {
+          if (editor.isTransactionActive) {
+            await editor.rollbackTransaction();
+          }
+          await editor.release();
+        }
+      });
+
+      it("works with the new dates", async () => {
+        await newEnd();
+
+        const response = await decide(action, requestId, {
+          ...body,
+          ...dates("2099-03-10", "2099-03-17"),
+        });
+
+        expect(response.statusCode).toBe(200);
+      });
+
+      it.each([
+        [{ endDate: "2099-03-15" }, "INVALID_INPUT"],
+        [{ startDate: "2099-03-10" }, "INVALID_INPUT"],
+        [{ startDate: 5, endDate: "2099-03-15" }, "INVALID_INPUT"],
+        [{ startDate: "2099-02-30", endDate: "2099-03-15" }, "INVALID_DATE"],
+        [{ startDate: "2099-03-10", endDate: "soon" }, "INVALID_DATE"],
+        [
+          { startDate: "2099-03-15", endDate: "2099-03-10" },
+          "END_BEFORE_START",
+        ],
+      ])("answers 400 for the dates %j", async (sent, code) => {
+        const response = await send(
+          `/requests/${requestId}/${action}`,
+          "POST",
+          {
+            cookie: cookieFor(validator),
+            body: JSON.stringify({ ...body, ...sent }),
+          },
+        );
+
+        expectError(response, 400, code);
+        await expectUndecided(requestId);
+      });
+    },
+  );
 
   it("frees the dates of a rejected request", async () => {
     const { id } = await addOwnRequest();

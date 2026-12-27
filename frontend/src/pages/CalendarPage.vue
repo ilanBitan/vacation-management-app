@@ -102,12 +102,18 @@ function showHistory(item: CalendarItem) {
 
 function startRejecting(item: CalendarItem) {
   selected.value = null;
+  actionError.value = "";
   rejecting.value = item;
 }
 
 function closeRejectDialog() {
   rejecting.value = null;
   void reload();
+}
+
+function showChanged(message: string) {
+  actionError.value = message;
+  closeRejectDialog();
 }
 
 // The route is shared by all pages, so ignore the change that leaves this one.
@@ -256,6 +262,7 @@ watch(
       :request="rejecting"
       @close="closeRejectDialog"
       @rejected="closeRejectDialog"
+      @changed="showChanged"
     />
   </div>
 </template>

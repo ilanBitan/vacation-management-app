@@ -78,7 +78,11 @@ describe("notifications from domain events", () => {
     const id = await createdId();
     await send(`/requests/${id}/${action}`, "POST", {
       cookie: cookieFor(validator),
-      body: JSON.stringify({ comment: "no cover" }),
+      body: JSON.stringify({
+        startDate: "2031-03-10",
+        endDate: "2031-03-12",
+        comment: "no cover",
+      }),
     });
 
     const { items } = await inbox(owner);

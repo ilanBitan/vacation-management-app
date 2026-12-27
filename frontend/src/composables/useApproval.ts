@@ -27,7 +27,7 @@ export function useApproval(done: () => Promise<unknown>) {
     approving.value = true;
     actionError.value = "";
     try {
-      await approveRequest(target.id);
+      await approveRequest(target.id, target);
     } catch (cause) {
       actionError.value = errorMessage(cause);
     }

@@ -32,7 +32,8 @@ export function findRequestById(
 }
 
 // Returns false when the request stopped being PENDING after it was read,
-// for example because a validator decided it at the same moment.
+// for example because a validator decided it at the same moment. With "seen",
+// also when its dates are no longer those.
 export async function updatePendingRequest(
   manager: EntityManager,
   id: string,
@@ -48,10 +49,15 @@ export async function updatePendingRequest(
       | "decidedAt"
     >
   >,
+  seen?: DateRange,
 ): Promise<boolean> {
   const result = await manager.update(
     VacationRequest,
-    { id, status: "PENDING" },
+    {
+      id,
+      status: "PENDING",
+      ...(seen && { startDate: seen.startDate, endDate: seen.endDate }),
+    },
     changes,
   );
   return result.affected === 1;

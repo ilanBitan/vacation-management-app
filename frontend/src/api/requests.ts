@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type {
+  DateRange,
   HistoryEntry,
   RequestInput,
   RequestPage,
@@ -39,15 +40,21 @@ export async function fetchRequestPage(params: {
   return data;
 }
 
-export async function approveRequest(id: string): Promise<void> {
-  await api.post(`/requests/${id}/approve`);
+// Both decisions send the dates the validator saw, so the server can refuse
+// them if the employee has changed the dates since.
+export async function approveRequest(
+  id: string,
+  { startDate, endDate }: DateRange,
+): Promise<void> {
+  await api.post(`/requests/${id}/approve`, { startDate, endDate });
 }
 
 export async function rejectRequest(
   id: string,
+  { startDate, endDate }: DateRange,
   comment: string,
 ): Promise<void> {
-  await api.post(`/requests/${id}/reject`, { comment });
+  await api.post(`/requests/${id}/reject`, { startDate, endDate, comment });
 }
 
 export async function fetchHistory(id: string): Promise<HistoryEntry[]> {

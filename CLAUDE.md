@@ -115,9 +115,9 @@ Read from `backend/.env` (the backend must start from `/backend`). See `backend/
 6. Only validators approve or reject, and only PENDING requests.
 7. A vacation is at most 366 days long, and its end date is at most two years after today. Check this before any day-by-day loop: create, edit, `/capacity` and `/balance/cost`. The calendar keeps its own 62-day limit.
 
-Approve and reject must update with `WHERE status = 'PENDING'`, so two validators cannot both decide the same request.
+Approve and reject must update with `WHERE status = 'PENDING'`, so two validators cannot both decide the same request. They also send the `startDate` and `endDate` the validator saw, and the same update matches them (409 `REQUEST_CHANGED` if the owner edited the dates).
 
-Status codes: 400 invalid input, 401 not logged in, 403 wrong role or not the owner, 404 not found, 409 overlap or no longer pending.
+Status codes: 400 invalid input, 401 not logged in, 403 wrong role or not the owner, 404 not found, 409 overlap, no longer pending, or dates changed.
 
 ## API
 | Method | Path | Who |

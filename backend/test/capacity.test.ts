@@ -138,6 +138,7 @@ describe("GET /requests/:id/capacity", () => {
 
     const response = await send(`/requests/${request.id}/approve`, "POST", {
       cookie: cookieFor(validator),
+      body: JSON.stringify({ startDate: day(0), endDate: day(2) }),
     });
     expect(response.statusCode).toBe(200);
   });

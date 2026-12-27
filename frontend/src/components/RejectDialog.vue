@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { errorMessage } from "@/api/errors";
+import { errorMessage, hasErrorCode } from "@/api/errors";
 import { rejectRequest } from "@/api/requests";
 import type { ReviewItem } from "@/api/types";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,12 @@ import ErrorMessage from "./ErrorMessage.vue";
 const props = defineProps<{
   request: Pick<ReviewItem, "id" | "employee" | "startDate" | "endDate">;
 }>();
-const emit = defineEmits<{ close: []; rejected: [] }>();
+const emit = defineEmits<{
+  close: [];
+  rejected: [];
+  // The dates on screen are old, so the page has to take over.
+  changed: [message: string];
+}>();
 
 const comment = ref("");
 const error = ref("");
@@ -42,9 +47,13 @@ async function reject() {
   saving.value = true;
   error.value = "";
   try {
-    await rejectRequest(props.request.id, comment.value.trim());
+    await rejectRequest(props.request.id, props.request, comment.value.trim());
     emit("rejected");
   } catch (cause) {
+    if (hasErrorCode(cause, "REQUEST_CHANGED")) {
+      emit("changed", errorMessage(cause));
+      return;
+    }
     error.value = errorMessage(cause);
   } finally {
     saving.value = false;

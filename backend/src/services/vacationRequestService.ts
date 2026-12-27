@@ -24,6 +24,8 @@ import {
   assertWithinDateLimits,
   notPendingError,
   rangesOverlap,
+  requestChangedError,
+  type DateRange,
 } from "../rules/vacationRules.js";
 import { findExistingRequest } from "./requestLookup.js";
 
@@ -220,35 +222,46 @@ export async function listAllRequests(filter: RequestFilter) {
   return findRequestPage(dataSource.manager, filter);
 }
 
+// The dates are the ones the validator was looking at when they decided.
 export async function decideRequest(
   validatorId: string,
   id: string,
   status: "APPROVED" | "REJECTED",
-  comment: string | null,
+  { comment, ...seen }: DateRange & { comment: string | null },
 ): Promise<VacationRequest> {
   if (status === "REJECTED") {
     assertRejectionComment(comment);
   }
+  assertRealDate(seen.startDate);
+  assertRealDate(seen.endDate);
+  assertEndNotBeforeStart(seen);
 
   const decided = await inTransaction(async (manager) => {
     const current = await findExistingRequest(manager, id);
     assertPending(current.status);
-    // Another validator may have decided since the read, so the update checks.
-    if (
-      !(await updatePendingRequest(manager, current.id, {
+    // Someone may have decided or edited since, so the update itself checks.
+    const updated = await updatePendingRequest(
+      manager,
+      current.id,
+      {
         status,
         decisionComment: comment,
         decidedBy: validatorId,
         decidedAt: new Date(),
-      }))
-    ) {
-      throw notPendingError();
+      },
+      seen,
+    );
+    if (!updated) {
+      // Read again to say why: decided or cancelled, or else the dates differ.
+      const latest = await findExistingRequest(manager, id);
+      assertPending(latest.status);
+      throw requestChangedError();
     }
     await manager.insert(RequestHistory, {
       requestId: current.id,
       actorId: validatorId,
       action: status,
-      details: { startDate: current.startDate, endDate: current.endDate },
+      details: { startDate: seen.startDate, endDate: seen.endDate },
     });
     return manager.findOneByOrFail(VacationRequest, { id: current.id });
   });

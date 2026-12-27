@@ -81,6 +81,16 @@ function closeRejectDialog() {
   void load();
 }
 
+function startRejecting(item: ReviewItem) {
+  actionError.value = "";
+  rejecting.value = item;
+}
+
+function showChanged(message: string) {
+  actionError.value = message;
+  closeRejectDialog();
+}
+
 async function loadEmployees() {
   try {
     employees.value = await fetchRequesters();
@@ -125,7 +135,7 @@ onMounted(loadEmployees);
           :items="result.items"
           :busy="approving"
           @approve="requestApproval"
-          @reject="rejecting = $event"
+          @reject="startRejecting"
           @history="historyFor = $event.id"
         />
         <PagerBar
@@ -154,6 +164,7 @@ onMounted(loadEmployees);
       :request="rejecting"
       @close="closeRejectDialog"
       @rejected="closeRejectDialog"
+      @changed="showChanged"
     />
   </div>
 </template>

@@ -103,6 +103,15 @@ export function notPendingError(): AppError {
   return new AppError(409, "NOT_PENDING", "The request is no longer pending");
 }
 
+// The employee edited the dates after the validator loaded them.
+export function requestChangedError(): AppError {
+  return new AppError(
+    409,
+    "REQUEST_CHANGED",
+    "The employee changed the dates of this request. Check the new dates and decide again.",
+  );
+}
+
 export function assertPending(status: string): void {
   if (status !== "PENDING") {
     throw notPendingError();

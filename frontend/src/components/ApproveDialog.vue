@@ -12,8 +12,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { ApprovalTarget } from "@/composables/useApproval";
-import { limitText } from "@/lib/capacity";
 import { formatDateRange } from "@/lib/dates";
+import BalanceYears from "./BalanceYears.vue";
+import DetailRow from "./DetailRow.vue";
 
 const props = defineProps<{
   target: ApprovalTarget;
@@ -23,7 +24,6 @@ const props = defineProps<{
 }>();
 defineEmits<{ close: []; confirm: [] }>();
 
-const warningClass = "rounded-lg bg-orange-100 p-3 text-orange-900";
 const warning = computed(
   () => props.load?.warning || props.balance?.some((year) => year.left < 0),
 );
@@ -31,34 +31,29 @@ const warning = computed(
 
 <template>
   <AlertDialog :open="true" @update:open="$emit('close')">
-    <AlertDialogContent>
+    <AlertDialogContent class="max-h-[90dvh] overflow-y-auto">
       <AlertDialogHeader>
         <AlertDialogTitle>
           {{ warning ? "Approve anyway?" : "Approve this request?" }}
         </AlertDialogTitle>
         <AlertDialogDescription>
-          {{ target.employee.name }},
-          {{ formatDateRange(target.startDate, target.endDate) }}.
+          Check the details before you decide.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div class="flex flex-col gap-2 text-sm">
-        <ul v-if="balance" aria-label="Balance" class="flex flex-col gap-1">
-          <li
-            v-for="year in balance"
-            :key="year.year"
-            :class="{ [warningClass]: year.left < 0 }"
-          >
-            <span v-if="year.left < 0" class="font-medium">Warning: </span>
-            {{ year.year }}: this request takes {{ year.days }} working
-            {{ year.days === 1 ? "day" : "days" }}. Available before it:
-            {{ year.available }}. Left after it: {{ year.left }}.
-          </li>
-        </ul>
+        <dl class="flex flex-col gap-1">
+          <DetailRow label="Employee">{{ target.employee.name }}</DetailRow>
+          <DetailRow label="Dates">
+            {{ formatDateRange(target.startDate, target.endDate) }}
+          </DetailRow>
+        </dl>
+        <BalanceYears v-if="balance" :years="balance" />
         <p v-else>Could not load the balance.</p>
-        <p v-if="load" :class="{ [warningClass]: load.warning }">
-          <span v-if="load.warning" class="font-medium">Warning: </span>
-          {{ limitText(load) }}
-        </p>
+        <dl v-if="load">
+          <DetailRow label="Teammates away" :warning="load.warning">
+            {{ load.away }} (team limit {{ load.limit }})
+          </DetailRow>
+        </dl>
         <p v-else>Could not check how many teammates are away.</p>
       </div>
       <AlertDialogFooter>
