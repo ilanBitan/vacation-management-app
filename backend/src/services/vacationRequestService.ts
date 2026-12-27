@@ -8,21 +8,22 @@ import { AppError } from "../errors/AppError.js";
 import {
   findBlockingRequests,
   findRequestById,
+  findRequestPage,
   findRequestsByUser,
   updatePendingRequest,
+  type RequestFilter,
 } from "../repositories/vacationRequestRepository.js";
+import { isUuid } from "../rules/isUuid.js";
 import {
   assertEndNotBeforeStart,
   assertOwner,
   assertPending,
   assertRealDate,
+  assertRejectionComment,
   assertStartNotInPast,
   notPendingError,
   rangesOverlap,
 } from "../rules/vacationRules.js";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type RequestInput = {
   startDate: string;
@@ -88,19 +89,24 @@ async function inTransaction<T>(
   }
 }
 
+async function findExistingRequest(
+  manager: EntityManager,
+  id: string,
+): Promise<VacationRequest> {
+  const request = isUuid(id) ? await findRequestById(manager, id) : null;
+  if (!request) {
+    throw new AppError(404, "NOT_FOUND", "Request not found");
+  }
+  return request;
+}
+
 // The order matters: 404, then 403, then 409.
 async function findOwnPendingRequest(
   manager: EntityManager,
   userId: string,
   id: string,
 ): Promise<VacationRequest> {
-  // PostgreSQL fails on a malformed uuid, so it is refused before the query.
-  const request = UUID_PATTERN.test(id)
-    ? await findRequestById(manager, id)
-    : null;
-  if (!request) {
-    throw new AppError(404, "NOT_FOUND", "Request not found");
-  }
+  const request = await findExistingRequest(manager, id);
   assertOwner(request.userId, userId);
   assertPending(request.status);
   return request;
@@ -198,4 +204,43 @@ export async function listMyRequests(
 ): Promise<VacationRequest[]> {
   const dataSource = await initializeDataSource();
   return findRequestsByUser(dataSource.manager, userId);
+}
+
+export async function listAllRequests(filter: RequestFilter) {
+  const dataSource = await initializeDataSource();
+  return findRequestPage(dataSource.manager, filter);
+}
+
+export async function decideRequest(
+  validatorId: string,
+  id: string,
+  status: "APPROVED" | "REJECTED",
+  comment: string | null,
+): Promise<VacationRequest> {
+  if (status === "REJECTED") {
+    assertRejectionComment(comment);
+  }
+
+  return inTransaction(async (manager) => {
+    const current = await findExistingRequest(manager, id);
+    assertPending(current.status);
+    // Another validator may have decided since the read, so the update checks.
+    if (
+      !(await updatePendingRequest(manager, current.id, {
+        status,
+        decisionComment: comment,
+        decidedBy: validatorId,
+        decidedAt: new Date(),
+      }))
+    ) {
+      throw notPendingError();
+    }
+    await manager.insert(RequestHistory, {
+      requestId: current.id,
+      actorId: validatorId,
+      action: status,
+      details: { startDate: current.startDate, endDate: current.endDate },
+    });
+    return manager.findOneByOrFail(VacationRequest, { id: current.id });
+  });
 }

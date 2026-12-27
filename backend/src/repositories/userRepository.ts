@@ -10,3 +10,12 @@ export async function findUserById(id: string): Promise<User | null> {
   const dataSource = await initializeDataSource();
   return dataSource.getRepository(User).findOneBy({ id });
 }
+
+export async function findRequesters(): Promise<Pick<User, "id" | "name">[]> {
+  const dataSource = await initializeDataSource();
+  return dataSource.getRepository(User).find({
+    select: { id: true, name: true },
+    where: { role: "REQUESTER" },
+    order: { name: "ASC", id: "ASC" },
+  });
+}

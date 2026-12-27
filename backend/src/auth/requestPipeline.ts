@@ -21,15 +21,24 @@ type RouteFunction = (
   user?: User,
 ) => object | Promise<object>;
 
-const publicRoutes = new Set(["POST /auth/login", "POST /auth/logout"]);
-// Routes that are not listed here are open to any logged-in user.
-const routeRoles = new Map<string, UserRole>([
+type Access = "public" | "authenticated" | UserRole;
+
+// Every route in root.yaml must be listed here. An unlisted route never runs.
+export const routeAccess = new Map<string, Access>([
+  ["handlers/auth#login", "public"],
+  ["handlers/auth#logout", "public"],
+  ["handlers/auth#me", "authenticated"],
   ["handlers/requests#create", "REQUESTER"],
   ["handlers/requests#mine", "REQUESTER"],
   ["handlers/requests#update", "REQUESTER"],
   ["handlers/requests#cancel", "REQUESTER"],
+  ["handlers/requests#list", "VALIDATOR"],
+  ["handlers/requests#approve", "VALIDATOR"],
+  ["handlers/requests#reject", "VALIDATOR"],
+  ["handlers/users#list", "VALIDATOR"],
 ]);
-const publicDocumentationRoutes = new Set(["/doc", "/doc/spec"]);
+// Built into CEF, so they are not in root.yaml. Its other built-ins stay hidden.
+const documentationPaths = new Set(["/doc", "/doc/spec"]);
 
 function rootYamlPath(): string {
   const besideBundle = resolve(__dirname, "root.yaml");
@@ -64,27 +73,22 @@ export async function processRequest(
 
   assertCsrfHeader(commonEvent);
 
-  const isPublic = publicRoutes.has(
-    `${commonEvent.method.toUpperCase()} ${commonEvent.path}`,
-  );
-  const user = isPublic ? undefined : await authenticateRequest(commonEvent);
-
   const routeConfig = getRouteConfig(commonEvent);
-  if (!routeConfig?.handler) {
-    throw new AppError(404, "NOT_FOUND", "Route not found");
-  }
+  const access = documentationPaths.has(commonEvent.path)
+    ? "authenticated"
+    : routeAccess.get(routeConfig?.handler ?? "");
 
-  if (
-    routeConfig.handler.startsWith("__builtin__/") &&
-    !publicDocumentationRoutes.has(commonEvent.path)
-  ) {
+  // Anything not declared public needs a login, including unknown paths.
+  const user =
+    access === "public" ? undefined : await authenticateRequest(commonEvent);
+
+  if (!routeConfig?.handler || !access) {
     throw new AppError(404, "NOT_FOUND", "Route not found");
   }
 
   // Checked before parsing, so a wrong role gets 403 whatever it sends.
-  const role = routeRoles.get(routeConfig.handler);
-  if (user && role) {
-    requireRole(user, role);
+  if (user && access !== "authenticated" && access !== "public") {
+    requireRole(user, access);
   }
 
   const parser = routeConfig.inputParser

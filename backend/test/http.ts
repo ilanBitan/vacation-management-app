@@ -7,6 +7,7 @@ export type RequestOptions = {
   cookie?: string;
   cookies?: CommonEvent["cookies"];
   headers?: CommonEvent["headers"];
+  query?: Record<string, string>;
 };
 
 function makeEvent(
@@ -19,7 +20,7 @@ function makeEvent(
     method,
     body: options.body ?? null,
     pathParameters: undefined,
-    queryStringParameters: {},
+    queryStringParameters: options.query ?? {},
     headers: {
       ...(method === "POST" || method === "PUT" || method === "DELETE"
         ? { "X-Requested-With": "XMLHttpRequest" }

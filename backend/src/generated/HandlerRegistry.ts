@@ -4,6 +4,7 @@ import { registerHandlerRefs } from "commoneventframework";
 
 import * as __cef_handlers_auth from "../handlers/auth";
 import * as __cef_handlers_requests from "../handlers/requests";
+import * as __cef_handlers_users from "../handlers/users";
 
 export class HandlerRegistry {
 	static register(): void {
@@ -12,11 +13,17 @@ export class HandlerRegistry {
 			"handlers/auth#logout": __cef_handlers_auth.logout,
 			"handlers/auth#me": __cef_handlers_auth.me,
 			"handlers/auth#parseLoginInput": __cef_handlers_auth.parseLoginInput,
+			"handlers/requests#approve": __cef_handlers_requests.approve,
 			"handlers/requests#cancel": __cef_handlers_requests.cancel,
 			"handlers/requests#create": __cef_handlers_requests.create,
+			"handlers/requests#list": __cef_handlers_requests.list,
 			"handlers/requests#mine": __cef_handlers_requests.mine,
+			"handlers/requests#parseDecisionInput": __cef_handlers_requests.parseDecisionInput,
+			"handlers/requests#parseListInput": __cef_handlers_requests.parseListInput,
 			"handlers/requests#parseRequestInput": __cef_handlers_requests.parseRequestInput,
+			"handlers/requests#reject": __cef_handlers_requests.reject,
 			"handlers/requests#update": __cef_handlers_requests.update,
+			"handlers/users#list": __cef_handlers_users.list,
 		});
 	}
 }

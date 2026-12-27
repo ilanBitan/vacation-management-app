@@ -1,5 +1,16 @@
 import { In, type EntityManager } from "typeorm";
-import { VacationRequest } from "../entities/VacationRequest.js";
+import { User } from "../entities/User.js";
+import {
+  VacationRequest,
+  type VacationStatus,
+} from "../entities/VacationRequest.js";
+
+export type RequestFilter = {
+  status?: VacationStatus;
+  userId?: string;
+  page: number;
+  pageSize: number;
+};
 
 // The requests that stop the user from booking the same days again.
 export function findBlockingRequests(
@@ -25,7 +36,16 @@ export async function updatePendingRequest(
   manager: EntityManager,
   id: string,
   changes: Partial<
-    Pick<VacationRequest, "startDate" | "endDate" | "reason" | "status">
+    Pick<
+      VacationRequest,
+      | "startDate"
+      | "endDate"
+      | "reason"
+      | "status"
+      | "decisionComment"
+      | "decidedBy"
+      | "decidedAt"
+    >
   >,
 ): Promise<boolean> {
   const result = await manager.update(
@@ -44,4 +64,35 @@ export function findRequestsByUser(
     where: { userId },
     order: { startDate: "DESC", createdAt: "DESC" },
   });
+}
+
+// The join brings the employee name in the same query as the requests.
+export async function findRequestPage(
+  manager: EntityManager,
+  { status, userId, page, pageSize }: RequestFilter,
+) {
+  const query = manager.createQueryBuilder(VacationRequest, "request");
+  if (status) {
+    query.andWhere("request.status = :status", { status });
+  }
+  if (userId) {
+    query.andWhere("request.userId = :userId", { userId });
+  }
+  const total = await query.getCount();
+
+  const { entities, raw } = await query
+    .innerJoin(User, "employee", "employee.id = request.userId")
+    .addSelect("employee.name", "employee_name")
+    .orderBy("request.createdAt", "DESC")
+    // Without a tie-breaker, equal timestamps could repeat or skip between pages.
+    .addOrderBy("request.id", "DESC")
+    .offset((page - 1) * pageSize)
+    .limit(pageSize)
+    .getRawAndEntities<{ employee_name: string }>();
+
+  const rows = entities.map((request, index) => ({
+    request,
+    employeeName: raw[index]!.employee_name,
+  }));
+  return { rows, total };
 }

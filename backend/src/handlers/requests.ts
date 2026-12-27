@@ -1,18 +1,112 @@
 import { Response } from "commoneventframework";
 import type { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import type { User } from "../entities/User.js";
-import type { VacationRequest } from "../entities/VacationRequest.js";
+import type {
+  VacationRequest,
+  VacationStatus,
+} from "../entities/VacationRequest.js";
 import { AppError } from "../errors/AppError.js";
 import {
   cancelRequest,
   createRequest,
+  decideRequest,
+  listAllRequests,
   listMyRequests,
   updateRequest,
   type RequestInput,
 } from "../services/vacationRequestService.js";
+import type { RequestFilter } from "../repositories/vacationRequestRepository.js";
+import { isUuid } from "../rules/isUuid.js";
 import { invalidInput, readJsonObject } from "./input.js";
 
 const MAX_REASON_LENGTH = 500;
+const MAX_COMMENT_LENGTH = 500;
+const DEFAULT_PAGE_SIZE = 10;
+const MAX_PAGE_SIZE = 50;
+// Far beyond any real list, and keeps the offset a safe number.
+const MAX_PAGE = 1_000_000;
+const STATUSES: readonly string[] = [
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+  "CANCELLED",
+] satisfies VacationStatus[];
+
+type DecisionInput = { comment: string | null };
+
+// Returns undefined unless the text is a whole number from 1 to max.
+function parseCount(value: string, max: number): number | undefined {
+  const count = /^\d+$/.test(value) ? Number(value) : 0;
+  return count >= 1 && count <= max ? count : undefined;
+}
+
+// The CEF local server leaves query values URL-encoded.
+function decodeQuery(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function parseListInput(event: CommonEvent): RequestFilter | Response {
+  const query = event.queryStringParameters ?? {};
+  const status = decodeQuery(query.status);
+  const userId = decodeQuery(query.userId);
+  const page = parseCount(decodeQuery(query.page) ?? "1", MAX_PAGE);
+  const pageSize = parseCount(
+    decodeQuery(query.pageSize) ?? String(DEFAULT_PAGE_SIZE),
+    MAX_PAGE_SIZE,
+  );
+
+  if (status !== undefined && !STATUSES.includes(status)) {
+    return invalidInput("Unknown status");
+  }
+  if (userId !== undefined && !isUuid(userId)) {
+    return invalidInput("Invalid user id");
+  }
+  if (!page || !pageSize) {
+    return invalidInput(
+      `Page starts at 1 and page size is 1 to ${MAX_PAGE_SIZE}`,
+    );
+  }
+
+  return {
+    status: status as VacationStatus | undefined,
+    userId,
+    page,
+    pageSize,
+  };
+}
+
+export function parseDecisionInput(
+  event: CommonEvent,
+): DecisionInput | Response {
+  // Approving needs no body at all.
+  const body = event.body ? readJsonObject(event) : {};
+  if (!body) {
+    return invalidInput("Body must be a JSON object");
+  }
+  const { comment } = body;
+  if (
+    comment !== undefined &&
+    comment !== null &&
+    typeof comment !== "string"
+  ) {
+    return invalidInput("Comment must be text");
+  }
+
+  const trimmed = comment?.trim() || null;
+  if (trimmed && trimmed.length > MAX_COMMENT_LENGTH) {
+    return invalidInput(
+      `Comment can be at most ${MAX_COMMENT_LENGTH} characters`,
+    );
+  }
+  return { comment: trimmed };
+}
 
 export function parseRequestInput(event: CommonEvent): RequestInput | Response {
   const body = readJsonObject(event);
@@ -92,4 +186,49 @@ export async function mine(
 ): Promise<Response> {
   const requests = await listMyRequests(requireUser(user).id);
   return new Response(200, { requests: requests.map(toRequestView) });
+}
+
+export async function list(filter: RequestFilter): Promise<Response> {
+  const { rows, total } = await listAllRequests(filter);
+  return new Response(200, {
+    items: rows.map(({ request, employeeName }) => ({
+      ...toRequestView(request),
+      employee: { id: request.userId, name: employeeName },
+    })),
+    page: filter.page,
+    pageSize: filter.pageSize,
+    total,
+  });
+}
+
+async function decide(
+  status: "APPROVED" | "REJECTED",
+  { comment }: DecisionInput,
+  event: CommonEvent,
+  user?: User,
+): Promise<Response> {
+  const id = event.pathParameters?.id ?? "";
+  const request = await decideRequest(
+    requireUser(user).id,
+    id,
+    status,
+    comment,
+  );
+  return new Response(200, { request: toRequestView(request) });
+}
+
+export function approve(
+  input: DecisionInput,
+  event: CommonEvent,
+  user?: User,
+): Promise<Response> {
+  return decide("APPROVED", input, event, user);
+}
+
+export function reject(
+  input: DecisionInput,
+  event: CommonEvent,
+  user?: User,
+): Promise<Response> {
+  return decide("REJECTED", input, event, user);
 }

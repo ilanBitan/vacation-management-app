@@ -3,6 +3,7 @@ import type { APIGatewayProxyStructuredResultV2 } from "commoneventframework";
 import { DataSource } from "typeorm";
 import { AUTH_COOKIE_NAME } from "../src/auth/cookies.js";
 import { createAuthToken } from "../src/auth/jwt.js";
+import { routeAccess } from "../src/auth/requestPipeline.js";
 import { validateTestEnvironment } from "../src/config/env.js";
 import { today } from "../src/config/today.js";
 import { initializeDataSource } from "../src/data-source.js";
@@ -63,6 +64,11 @@ type ResponseBody = {
   error: { code: string };
   request: { id: string };
   requests: { id: string }[];
+  items: { id: string; employee: { id: string; name: string } }[];
+  users: { id: string; name: string }[];
+  page: number;
+  pageSize: number;
+  total: number;
 };
 
 const json = (response: APIGatewayProxyStructuredResultV2) =>
@@ -80,12 +86,12 @@ function expectError(
 const requestRows = () => dataSource.getRepository(VacationRequest).find();
 const historyRows = () => dataSource.getRepository(RequestHistory).find();
 
-async function waitForBlockedQuery(): Promise<void> {
+async function waitForBlockedQuery(queries = 1): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt++) {
     const rows: { count: number }[] = await dataSource.query(
       "SELECT count(*)::int AS count FROM pg_locks WHERE NOT granted",
     );
-    if (rows[0] && rows[0].count > 0) {
+    if (rows[0] && rows[0].count >= queries) {
       return;
     }
     await new Promise((done) => setTimeout(done, 25));
@@ -584,6 +590,327 @@ describe.each(actions)("who and when may %s", (_name, act) => {
         await validatorTransaction.rollbackTransaction();
       }
       await validatorTransaction.release();
+    }
+  });
+});
+
+const list = (query: Record<string, string> = {}, user: User = validator) =>
+  send("/requests", "GET", { cookie: cookieFor(user), query });
+
+const ids = (response: APIGatewayProxyStructuredResultV2) =>
+  json(response).items.map((item) => item.id);
+
+describe("GET /requests", () => {
+  // Explicit timestamps make "newest first" independent of insert speed.
+  async function addAt(user: User, status: VacationStatus, createdAt: string) {
+    const day = createdAt.slice(8, 10);
+    const { id } = await addRequest(
+      user,
+      `2099-03-${day}`,
+      `2099-03-${day}`,
+      status,
+    );
+    await dataSource.query(
+      "UPDATE vacation_requests SET created_at = $1 WHERE id = $2",
+      [createdAt, id],
+    );
+    return id;
+  }
+
+  async function addThree() {
+    return {
+      oldest: await addAt(requester, "APPROVED", "2030-01-01T10:00:00Z"),
+      middle: await addAt(other, "PENDING", "2030-01-02T10:00:00Z"),
+      newest: await addAt(requester, "PENDING", "2030-01-03T10:00:00Z"),
+    };
+  }
+
+  it("lists everything, newest first, with names and no private fields", async () => {
+    const { oldest, middle, newest } = await addThree();
+
+    const response = await list();
+
+    expect(response.statusCode).toBe(200);
+    expect(json(response)).toMatchObject({ page: 1, pageSize: 10, total: 3 });
+    expect(ids(response)).toEqual([newest, middle, oldest]);
+    expect(json(response).items.map((item) => item.employee)).toEqual([
+      { id: requester.id, name: "requester" },
+      { id: other.id, name: "other" },
+      { id: requester.id, name: "requester" },
+    ]);
+    expect(response.body).not.toMatch(/example\.com|not-used|password|email/i);
+  });
+
+  it("filters by status, by user and by both", async () => {
+    const { oldest, middle, newest } = await addThree();
+
+    const pending = await list({ status: "PENDING" });
+    expect(ids(pending)).toEqual([newest, middle]);
+    expect(json(pending).total).toBe(2);
+
+    const mine = await list({ userId: requester.id });
+    expect(ids(mine)).toEqual([newest, oldest]);
+    expect(json(mine).total).toBe(2);
+
+    const both = await list({ status: "PENDING", userId: requester.id });
+    expect(ids(both)).toEqual([newest]);
+    expect(json(both).total).toBe(1);
+  });
+
+  it("pages equal timestamps by id without repeating or skipping", async () => {
+    const added: string[] = [];
+    for (let day = 10; day < 15; day++) {
+      const { id } = await addRequest(
+        requester,
+        `2099-03-${day}`,
+        `2099-03-${day}`,
+      );
+      added.push(id);
+    }
+    await dataSource.query(
+      "UPDATE vacation_requests SET created_at = '2030-01-01T10:00:00Z'",
+    );
+
+    const pages: string[][] = [];
+    for (const page of ["1", "2", "3"]) {
+      const response = await list({ page, pageSize: "2" });
+      expect(json(response).total).toBe(5);
+      pages.push(ids(response));
+    }
+
+    expect(pages.map((page) => page.length)).toEqual([2, 2, 1]);
+    expect(pages.flat()).toEqual([...added].sort().reverse());
+  });
+
+  it("returns no items past the end, with the real total", async () => {
+    await addThree();
+
+    const response = await list({ page: "5" });
+
+    expect(response.statusCode).toBe(200);
+    expect(json(response)).toMatchObject({ items: [], page: 5, total: 3 });
+  });
+
+  it("allows a page size of 50 and decodes query values", async () => {
+    const response = await list({ pageSize: "50", status: "PEND%49NG" });
+    expect(response.statusCode).toBe(200);
+    expect(json(response).pageSize).toBe(50);
+  });
+
+  it.each([
+    { status: "DONE" },
+    { status: "" },
+    { userId: "42" },
+    { page: "0" },
+    { page: "-1" },
+    { page: "1.5" },
+    { page: "two" },
+    { pageSize: "0" },
+    { pageSize: "51" },
+  ] as Record<string, string>[])("refuses %j with 400", async (query) => {
+    expectError(await list(query), 400, "INVALID_INPUT");
+  });
+});
+
+describe("GET /users", () => {
+  it("returns only the id and name of requesters, by name", async () => {
+    const response = await send("/users", "GET", {
+      cookie: cookieFor(validator),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(json(response).users).toEqual([
+      { id: other.id, name: "other" },
+      { id: requester.id, name: "requester" },
+    ]);
+  });
+});
+
+function decide(
+  action: "approve" | "reject",
+  id: string,
+  body?: object,
+  user: User = validator,
+) {
+  return send(`/requests/${id}/${action}`, "POST", {
+    body: body ? JSON.stringify(body) : null,
+    cookie: cookieFor(user),
+  });
+}
+
+async function expectUndecided(id: string): Promise<void> {
+  expect(await storedRequest(id)).toMatchObject({
+    status: "PENDING",
+    decisionComment: null,
+    decidedBy: null,
+    decidedAt: null,
+  });
+  expect(await historyRows()).toHaveLength(0);
+}
+
+describe("POST /requests/:id/approve and /reject", () => {
+  it.each([
+    ["approve", "APPROVED", undefined, null],
+    ["approve", "APPROVED", { comment: " Enjoy " }, "Enjoy"],
+    ["reject", "REJECTED", { comment: "  Release week  " }, "Release week"],
+  ] as const)(
+    "%s saves %s, who, when and history (body %j)",
+    async (action, status, body, comment) => {
+      const { id } = await addOwnRequest();
+      const before = Date.now();
+
+      const response = await decide(action, id, body);
+
+      expect(response.statusCode).toBe(200);
+      expect(json(response).request).toMatchObject({ id, status });
+      const stored = await storedRequest(id);
+      expect(stored).toMatchObject({
+        ...dates("2099-03-10", "2099-03-15"),
+        status,
+        decisionComment: comment,
+        decidedBy: validator.id,
+      });
+      expect(stored.decidedAt?.getTime()).toBeGreaterThanOrEqual(before);
+      const history = await historyRows();
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({
+        requestId: id,
+        actorId: validator.id,
+        action: status,
+      });
+      expect(history[0]?.details).toEqual(dates("2099-03-10", "2099-03-15"));
+    },
+  );
+
+  it.each([undefined, {}, { comment: "   " }])(
+    "refuses a rejection with body %j",
+    async (body) => {
+      const { id } = await addOwnRequest();
+      expectError(await decide("reject", id, body), 400, "COMMENT_REQUIRED");
+      await expectUndecided(id);
+    },
+  );
+
+  it.each([{ comment: 5 }, { comment: "a".repeat(501) }])(
+    "refuses an invalid comment",
+    async (body) => {
+      const { id } = await addOwnRequest();
+      expectError(await decide("reject", id, body), 400, "INVALID_INPUT");
+      await expectUndecided(id);
+    },
+  );
+
+  it("allows a comment of exactly 500 characters", async () => {
+    const { id } = await addOwnRequest();
+    const response = await decide("reject", id, { comment: "a".repeat(500) });
+    expect(response.statusCode).toBe(200);
+  });
+
+  describe.each(["approve", "reject"] as const)("%s", (action) => {
+    const body = { comment: "No" };
+
+    it.each(["APPROVED", "REJECTED", "CANCELLED"] as const)(
+      "refuses a %s request",
+      async (status) => {
+        const { id } = await addOwnRequest(status);
+
+        expectError(await decide(action, id, body), 409, "NOT_PENDING");
+
+        expect(await storedRequest(id)).toMatchObject({
+          status,
+          decidedBy: null,
+        });
+        expect(await historyRows()).toHaveLength(0);
+      },
+    );
+
+    it.each(["00000000-0000-4000-8000-000000000000", "not-a-uuid"])(
+      "answers 404 for the id %s",
+      async (id) => {
+        expectError(await decide(action, id, body), 404, "NOT_FOUND");
+      },
+    );
+  });
+
+  it("lets only one of two simultaneous validators decide", async () => {
+    const second = await addUser("second", "VALIDATOR");
+    const { id } = await addOwnRequest();
+    const lock = dataSource.createQueryRunner();
+    await lock.startTransaction();
+    try {
+      // Both read PENDING, then both wait here to update the same row.
+      await lock.query(
+        "SELECT 1 FROM vacation_requests WHERE id = $1 FOR UPDATE",
+        [id],
+      );
+      const pending = Promise.all([
+        decide("approve", id),
+        decide("reject", id, { comment: "No" }, second),
+      ]);
+      await waitForBlockedQuery(2);
+      await lock.commitTransaction();
+
+      const responses = await pending;
+
+      expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      const won = responses[0].statusCode === 200;
+      expectError(responses[won ? 1 : 0], 409, "NOT_PENDING");
+      expect(await storedRequest(id)).toMatchObject({
+        status: won ? "APPROVED" : "REJECTED",
+        decidedBy: won ? validator.id : second.id,
+      });
+      expect(await historyRows()).toHaveLength(1);
+    } finally {
+      if (lock.isTransactionActive) {
+        await lock.rollbackTransaction();
+      }
+      await lock.release();
+    }
+  });
+
+  it("frees the dates of a rejected request", async () => {
+    const { id } = await addOwnRequest();
+    await decide("reject", id, { comment: "No" });
+
+    const response = await create(dates("2099-03-10", "2099-03-15"));
+
+    expect(response.statusCode).toBe(201);
+  });
+});
+
+describe("validator routes", () => {
+  const routes = [
+    ["GET", () => "/requests"],
+    ["GET", () => "/users"],
+    ["POST", (id: string) => `/requests/${id}/approve`],
+    ["POST", (id: string) => `/requests/${id}/reject`],
+  ] as const;
+
+  it.each(routes)("%s route %# needs a validator", async (method, path) => {
+    const { id } = await addOwnRequest();
+    const body = method === "POST" ? JSON.stringify({ comment: "No" }) : null;
+
+    const anonymous = await send(path(id), method, { body });
+    const wrongRole = await send(path(id), method, {
+      body,
+      cookie: cookieFor(requester),
+    });
+
+    expectError(anonymous, 401, "UNAUTHORIZED");
+    expectError(wrongRole, 403, "FORBIDDEN");
+    await expectUndecided(id);
+  });
+
+  it("does not run a route that has no access declaration", async () => {
+    const access = routeAccess.get("handlers/users#list")!;
+    routeAccess.delete("handlers/users#list");
+    try {
+      const response = await send("/users", "GET", {
+        cookie: cookieFor(validator),
+      });
+      expectError(response, 404, "NOT_FOUND");
+    } finally {
+      routeAccess.set("handlers/users#list", access);
     }
   });
 });

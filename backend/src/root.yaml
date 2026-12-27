@@ -30,6 +30,15 @@ paths:
         "200":
           description: Current user
   /requests:
+    get:
+      x-handler: handlers/requests#list
+      x-inputParser: handlers/requests#parseListInput
+      summary: List all requests with filters and pages (validator)
+      responses:
+        "200":
+          description: One page of requests, newest first
+        "400":
+          description: Invalid filter or page
     post:
       x-handler: handlers/requests#create
       x-inputParser: handlers/requests#parseRequestInput
@@ -77,3 +86,38 @@ paths:
           description: Not found
         "409":
           description: No longer pending
+  /requests/:id/approve:
+    post:
+      x-handler: handlers/requests#approve
+      x-inputParser: handlers/requests#parseDecisionInput
+      summary: Approve a PENDING request (validator)
+      responses:
+        "200":
+          description: Request approved
+        "400":
+          description: Invalid comment
+        "404":
+          description: Not found
+        "409":
+          description: No longer pending
+  /requests/:id/reject:
+    post:
+      x-handler: handlers/requests#reject
+      x-inputParser: handlers/requests#parseDecisionInput
+      summary: Reject a PENDING request (validator)
+      responses:
+        "200":
+          description: Request rejected
+        "400":
+          description: Invalid comment
+        "404":
+          description: Not found
+        "409":
+          description: No longer pending
+  /users:
+    get:
+      x-handler: handlers/users#list
+      summary: List requesters for the filter (validator)
+      responses:
+        "200":
+          description: Id and name of each requester
