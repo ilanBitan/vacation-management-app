@@ -60,16 +60,8 @@ describe("useApproval", () => {
     return { calls, approval };
   }
 
-  it("approves straight away below the limit", async () => {
-    const { calls, approval } = await approveWith({
-      status: 200,
-      warning: false,
-    });
-    expect(calls).toContain("/requests/1/approve");
-    expect(approval.confirming.value).toBeNull();
-  });
-
   it.each([
+    ["below the limit", { status: 200, warning: false }],
     ["at the limit", { status: 200, warning: true }],
     ["when the check fails", { status: 500 }],
   ])("asks first %s, and then approves", async (_name, capacity) => {

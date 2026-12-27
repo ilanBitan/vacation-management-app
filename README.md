@@ -285,18 +285,23 @@ approved (calendar file).
   of working days.
 - **Why:** people see a clash before they ask, not after a rejection.
 - **Try:** after a fresh seed, log in as maya@example.com. Click "New request".
-  Choose the day 16 days from today as start and end. The validator also gets an
-  "Approve anyway?" question for a busy period: log in as noa@example.com and
-  approve Amit's request.
+  Choose the day 16 days from today as start and end. The validator is warned too:
+  log in as noa@example.com and approve Amit's request. The dialog is titled
+  "Approve anyway?" for a busy period.
 
 ### 2. Vacation balance
 
 - **What:** allowance (20), used, pending and remaining working days per year.
   Weekend days are not counted. The request form shows what the chosen dates
-  cost. Going over only warns.
-- **Why:** people know what they have left before they ask.
+  cost. Going over only warns. Before approving, the validator sees for each year
+  the days the request takes, what is available without it and what is left after
+  it. The dialog is titled "Approve anyway?" if that goes below zero, but never
+  blocks. Other requesters cannot see the balance.
+- **Why:** people know what they have left before they ask, and the validator
+  knows it before deciding.
 - **Try:** log in as dana@example.com. The table is at the top of "My requests".
-  Open "New request" and choose some dates.
+  Open "New request" and choose some dates. As noa@example.com, click "Approve" on
+  a pending request.
 
 ### 3. Request history
 
@@ -342,7 +347,7 @@ Rules and features
 
 - Public holidays are not counted. Only weekends are skipped.
 - The whole company is one team for the capacity warning.
-- The balance only warns. The validator does not see it.
+- The balance only warns. It never blocks a request or an approval.
 - A decision cannot be undone. Nobody can cancel an approved vacation.
 - A validator can still approve a pending request whose dates have passed.
 - If the owner edits a request after the validator loaded the page, the validator

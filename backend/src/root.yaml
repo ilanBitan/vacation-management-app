@@ -150,6 +150,15 @@ paths:
           description: Busiest day count and the limit
         "404":
           description: Not found
+  /requests/:id/balance:
+    get:
+      x-handler: handlers/balance#forRequest
+      summary: The employee's balance with and without a request (validator)
+      responses:
+        "200":
+          description: Working days, available before and left after, per year
+        "404":
+          description: Not found
   /balance:
     get:
       x-handler: handlers/balance#show

@@ -46,6 +46,7 @@ export const routeAccess = new Map<string, Access>([
   ["handlers/capacity#forRequest", "VALIDATOR"],
   ["handlers/balance#show", "REQUESTER"],
   ["handlers/balance#cost", "REQUESTER"],
+  ["handlers/balance#forRequest", "VALIDATOR"],
 ]);
 // Built into CEF, so they are not in root.yaml. Its other built-ins stay hidden.
 const documentationPaths = new Set(["/doc", "/doc/spec"]);

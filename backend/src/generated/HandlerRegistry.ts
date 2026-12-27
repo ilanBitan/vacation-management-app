@@ -19,6 +19,7 @@ export class HandlerRegistry {
 			"handlers/auth#me": __cef_handlers_auth.me,
 			"handlers/auth#parseLoginInput": __cef_handlers_auth.parseLoginInput,
 			"handlers/balance#cost": __cef_handlers_balance.cost,
+			"handlers/balance#forRequest": __cef_handlers_balance.forRequest,
 			"handlers/balance#show": __cef_handlers_balance.show,
 			"handlers/calendar#parseCalendarInput": __cef_handlers_calendar.parseCalendarInput,
 			"handlers/calendar#show": __cef_handlers_calendar.show,

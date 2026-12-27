@@ -31,15 +31,34 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-// Mounts the page with a full team, and returns the approve requests it sends.
-async function open(page: Component, name: string): Promise<string[]> {
+type Checks = {
+  // Null makes that check fail.
+  away: number | null;
+  left: number | null;
+};
+
+// Mounts the page, and returns the approve requests it sends.
+async function open(
+  page: Component,
+  name: string,
+  { away, left }: Checks = { away: 2, left: 5 },
+): Promise<string[]> {
   const approvals: string[] = [];
   respondWith((url) => {
     if (url.endsWith("/approve")) {
       approvals.push(url);
     }
     if (url.endsWith("/capacity")) {
-      return { status: 200, data: { away: 2, limit: 2, warning: true } };
+      return away === null
+        ? { status: 500 }
+        : { status: 200, data: { away, limit: 2, warning: away >= 2 } };
+    }
+    if (url.endsWith("/balance")) {
+      // Only the chosen request has this balance.
+      const year = { year: 2031, days: 3, available: 8, left };
+      return left === null || url !== "/requests/request-2/balance"
+        ? { status: 500 }
+        : { status: 200, data: { years: [year] } };
     }
     return {
       status: 200,
@@ -102,16 +121,56 @@ const pages = [
   },
 ];
 
-describe.each(pages)("Approve anyway, from $from", (from) => {
-  it("sends exactly one approve request, for the chosen request", async () => {
-    const approvals = await open(from.page, from.name);
+const dialogText = () =>
+  confirmation()!.textContent.replace(/\s+/g, " ").trim();
+const title = () => confirmation()!.querySelector("h2")!.textContent.trim();
+
+describe.each(pages)("Approving, from $from", (from) => {
+  it.each([
+    ["nothing is wrong", { away: 0, left: 5 }, "Approve this request?"],
+    ["no days are left", { away: 0, left: 0 }, "Approve this request?"],
+    ["the team is full", { away: 2, left: 5 }, "Approve anyway?"],
+    ["the balance is short", { away: 0, left: -1 }, "Approve anyway?"],
+    ["both checks fail", { away: null, left: null }, "Approve this request?"],
+  ])(
+    "asks first when %s, and sends exactly one approve request",
+    async (_name, checks, expected) => {
+      const approvals = await open(from.page, from.name, checks);
+      await from.startApproving();
+      expect(approvals).toEqual([]);
+      expect(title()).toBe(expected);
+
+      await click('[role="alertdialog"] button', "Approve");
+
+      expect(approvals).toEqual(["/requests/request-2/approve"]);
+      expect(confirmation()).toBeNull();
+    },
+  );
+
+  it("shows the employee, the dates, the balance and the team load", async () => {
+    await open(from.page, from.name, { away: 1, left: 5 });
     await from.startApproving();
-    expect(approvals).toEqual([]);
 
-    await click('[role="alertdialog"] button', "Approve");
+    expect(dialogText()).toContain("Yossi, 10/03/2031 to 12/03/2031.");
+    expect(dialogText()).toContain(
+      "2031: this request takes 3 working days. Available before it: 8. Left after it: 5.",
+    );
+    expect(dialogText()).toContain(
+      "1 teammate is away on the busiest day. The team limit is 2.",
+    );
+  });
 
-    expect(approvals).toEqual(["/requests/request-2/approve"]);
-    expect(confirmation()).toBeNull();
+  it("says which check could not be loaded", async () => {
+    await open(from.page, from.name, { away: null, left: 5 });
+    await from.startApproving();
+    expect(dialogText()).toContain("Could not check how many teammates");
+    expect(dialogText()).not.toContain("Could not load the balance");
+  });
+
+  it("says when the balance could not be loaded", async () => {
+    await open(from.page, from.name, { away: 0, left: null });
+    await from.startApproving();
+    expect(dialogText()).toContain("Could not load the balance.");
   });
 
   it("sends nothing on Close", async () => {

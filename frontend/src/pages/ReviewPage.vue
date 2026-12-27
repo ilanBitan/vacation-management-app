@@ -145,6 +145,7 @@ onMounted(loadEmployees);
       v-if="confirming"
       :target="confirming.target"
       :load="confirming.load"
+      :balance="confirming.balance"
       @close="confirming = null"
       @confirm="approve(confirming.target)"
     />

@@ -135,6 +135,7 @@ Status codes: 400 invalid input, 401 not logged in, 403 wrong role or not the ow
 | GET | /requests/:id/history | owner or validator |
 | GET | /requests/:id/ics | owner or validator |
 | GET | /requests/:id/capacity | validator |
+| GET | /requests/:id/balance | validator |
 | GET | /capacity?from=&to=&requestId= | requester |
 | GET | /balance | requester |
 | GET | /balance/cost?from=&to=&requestId= | requester |

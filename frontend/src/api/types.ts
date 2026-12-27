@@ -84,6 +84,14 @@ export type YearCost = {
   overBalance: boolean;
 };
 
+// One year of a request, as the validator sees it before deciding.
+export type RequestBalanceYear = {
+  year: number;
+  days: number;
+  available: number;
+  left: number;
+};
+
 export type HistoryEntry = {
   id: string;
   action: "CREATED" | "UPDATED" | "CANCELLED" | "APPROVED" | "REJECTED";
