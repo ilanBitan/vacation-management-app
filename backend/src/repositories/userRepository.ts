@@ -19,3 +19,10 @@ export async function findRequesters(): Promise<Pick<User, "id" | "name">[]> {
     order: { name: "ASC", id: "ASC" },
   });
 }
+
+export async function findValidators(): Promise<Pick<User, "id">[]> {
+  const dataSource = await initializeDataSource();
+  return dataSource
+    .getRepository(User)
+    .find({ select: { id: true }, where: { role: "VALIDATOR" } });
+}

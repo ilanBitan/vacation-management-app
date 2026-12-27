@@ -2,6 +2,8 @@ import { QueryFailedError, type EntityManager } from "typeorm";
 import { validateStartupEnvironment } from "../config/env.js";
 import { today } from "../config/today.js";
 import { initializeDataSource } from "../data-source.js";
+import type { DomainEvent } from "../events/domainEvents.js";
+import { domainEvents } from "../events/index.js";
 import { RequestHistory } from "../entities/RequestHistory.js";
 import { VacationRequest } from "../entities/VacationRequest.js";
 import { AppError } from "../errors/AppError.js";
@@ -100,13 +102,27 @@ async function findOwnPendingRequest(
   return request;
 }
 
+// Called only after the transaction has committed.
+function announce(
+  type: DomainEvent["type"],
+  request: VacationRequest,
+): Promise<void> {
+  return domainEvents.publish({
+    type,
+    requestId: request.id,
+    ownerId: request.userId,
+    startDate: request.startDate,
+    endDate: request.endDate,
+  });
+}
+
 export async function createRequest(
   userId: string,
   input: RequestInput,
 ): Promise<VacationRequest> {
   assertValidDates(input);
 
-  return inTransaction(async (manager) => {
+  const created = await inTransaction(async (manager) => {
     await assertNoOverlap(manager, userId, input);
 
     const request = await manager.save(VacationRequest, {
@@ -127,6 +143,8 @@ export async function createRequest(
     });
     return request;
   });
+  await announce("RequestCreated", created);
+  return created;
 }
 
 export async function updateRequest(
@@ -209,7 +227,7 @@ export async function decideRequest(
     assertRejectionComment(comment);
   }
 
-  return inTransaction(async (manager) => {
+  const decided = await inTransaction(async (manager) => {
     const current = await findExistingRequest(manager, id);
     assertPending(current.status);
     // Another validator may have decided since the read, so the update checks.
@@ -231,4 +249,9 @@ export async function decideRequest(
     });
     return manager.findOneByOrFail(VacationRequest, { id: current.id });
   });
+  await announce(
+    status === "APPROVED" ? "RequestApproved" : "RequestRejected",
+    decided,
+  );
+  return decided;
 }

@@ -5,6 +5,7 @@ import { errorMessage } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/auth";
 import ErrorMessage from "./ErrorMessage.vue";
+import NotificationBell from "./NotificationBell.vue";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -55,6 +56,7 @@ async function logout() {
             ({{ auth.user.role === "VALIDATOR" ? "Validator" : "Requester" }})
           </span>
         </span>
+        <NotificationBell />
         <Button variant="outline" :disabled="loggingOut" @click="logout">
           Log out
         </Button>

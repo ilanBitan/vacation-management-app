@@ -7,6 +7,7 @@ import * as __cef_handlers_balance from "../handlers/balance";
 import * as __cef_handlers_calendar from "../handlers/calendar";
 import * as __cef_handlers_capacity from "../handlers/capacity";
 import * as __cef_handlers_input from "../handlers/input";
+import * as __cef_handlers_notifications from "../handlers/notifications";
 import * as __cef_handlers_requests from "../handlers/requests";
 import * as __cef_handlers_users from "../handlers/users";
 
@@ -24,6 +25,9 @@ export class HandlerRegistry {
 			"handlers/capacity#forRequest": __cef_handlers_capacity.forRequest,
 			"handlers/capacity#show": __cef_handlers_capacity.show,
 			"handlers/input#parseRangeInput": __cef_handlers_input.parseRangeInput,
+			"handlers/notifications#list": __cef_handlers_notifications.list,
+			"handlers/notifications#read": __cef_handlers_notifications.read,
+			"handlers/notifications#readAll": __cef_handlers_notifications.readAll,
 			"handlers/requests#approve": __cef_handlers_requests.approve,
 			"handlers/requests#cancel": __cef_handlers_requests.cancel,
 			"handlers/requests#create": __cef_handlers_requests.create,

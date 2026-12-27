@@ -93,3 +93,11 @@ export type HistoryEntry = {
   details:
     DateRange | { from: DateRange; to: DateRange; reasonChanged: boolean };
 };
+
+export type Notification = {
+  id: string;
+  requestId: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+};

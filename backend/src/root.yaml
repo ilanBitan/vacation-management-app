@@ -178,3 +178,28 @@ paths:
           description: Not the owner or a validator
         "404":
           description: Not found
+  /notifications:
+    get:
+      x-handler: handlers/notifications#list
+      summary: My latest notifications and the unread count
+      responses:
+        "200":
+          description: Notifications, newest first
+  /notifications/read-all:
+    post:
+      x-handler: handlers/notifications#readAll
+      summary: Mark all my notifications as read
+      responses:
+        "200":
+          description: Done
+  /notifications/:id/read:
+    post:
+      x-handler: handlers/notifications#read
+      summary: Mark one of my notifications as read
+      responses:
+        "200":
+          description: Done
+        "403":
+          description: Another user's notification
+        "404":
+          description: Not found
