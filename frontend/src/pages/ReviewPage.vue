@@ -7,6 +7,7 @@ import type { Employee, RequestPage, ReviewItem } from "@/api/types";
 import { fetchRequesters } from "@/api/users";
 import ApproveDialog from "@/components/ApproveDialog.vue";
 import ErrorMessage from "@/components/ErrorMessage.vue";
+import HistoryDialog from "@/components/HistoryDialog.vue";
 import PagerBar from "@/components/PagerBar.vue";
 import PageState from "@/components/PageState.vue";
 import RejectDialog from "@/components/RejectDialog.vue";
@@ -32,6 +33,7 @@ const loading = ref(true);
 const error = ref("");
 const employeesError = ref("");
 const rejecting = ref<ReviewItem | null>(null);
+const historyFor = ref<string | null>(null);
 let latestLoad = 0;
 const { approving, actionError, confirming, requestApproval, approve } =
   useApproval(load);
@@ -124,6 +126,7 @@ onMounted(loadEmployees);
           :busy="approving"
           @approve="requestApproval"
           @reject="rejecting = $event"
+          @history="historyFor = $event.id"
         />
         <PagerBar
           :page="result.page"
@@ -133,6 +136,11 @@ onMounted(loadEmployees);
       </template>
     </PageState>
 
+    <HistoryDialog
+      v-if="historyFor"
+      :request-id="historyFor"
+      @close="historyFor = null"
+    />
     <ApproveDialog
       v-if="confirming"
       :target="confirming.target"

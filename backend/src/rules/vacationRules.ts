@@ -57,6 +57,20 @@ export function assertOwner(ownerId: string, userId: string): void {
   }
 }
 
+// Who may look at the details of one request.
+export function assertOwnerOrValidator(
+  viewer: { id: string; role: string },
+  ownerId: string,
+): void {
+  if (viewer.role !== "VALIDATOR" && viewer.id !== ownerId) {
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "Only the owner or a validator may see this",
+    );
+  }
+}
+
 export function notPendingError(): AppError {
   return new AppError(409, "NOT_PENDING", "The request is no longer pending");
 }

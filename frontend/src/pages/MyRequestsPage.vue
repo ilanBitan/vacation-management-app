@@ -7,6 +7,7 @@ import type { Balance, VacationRequest } from "@/api/types";
 import BalanceSummary from "@/components/BalanceSummary.vue";
 import CancelRequestDialog from "@/components/CancelRequestDialog.vue";
 import ErrorMessage from "@/components/ErrorMessage.vue";
+import HistoryDialog from "@/components/HistoryDialog.vue";
 import PageState from "@/components/PageState.vue";
 import RequestFormDialog from "@/components/RequestFormDialog.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
@@ -21,6 +22,7 @@ const error = ref("");
 // null: the form is closed. No request inside: creating a new one.
 const form = ref<{ request?: VacationRequest } | null>(null);
 const cancelling = ref<VacationRequest | null>(null);
+const historyFor = ref<string | null>(null);
 
 async function load() {
   loading.value = true;
@@ -99,8 +101,16 @@ onMounted(loadAll);
             Validator comment: {{ request.decisionComment }}
           </p>
         </div>
-        <div v-if="request.status === 'PENDING'" class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <Button
+            variant="outline"
+            :aria-label="`History of request ${formatDateRange(request.startDate, request.endDate)}`"
+            @click="historyFor = request.id"
+          >
+            History
+          </Button>
+          <Button
+            v-if="request.status === 'PENDING'"
             variant="outline"
             :aria-label="`Edit request ${formatDateRange(request.startDate, request.endDate)}`"
             @click="form = { request }"
@@ -108,6 +118,7 @@ onMounted(loadAll);
             Edit
           </Button>
           <Button
+            v-if="request.status === 'PENDING'"
             variant="outline"
             :aria-label="`Cancel request ${formatDateRange(request.startDate, request.endDate)}`"
             @click="cancelling = request"
@@ -119,6 +130,11 @@ onMounted(loadAll);
     </ul>
   </PageState>
 
+  <HistoryDialog
+    v-if="historyFor"
+    :request-id="historyFor"
+    @close="historyFor = null"
+  />
   <RequestFormDialog
     v-if="form"
     :request="form.request"

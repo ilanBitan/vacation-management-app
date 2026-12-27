@@ -106,6 +106,7 @@ describe("CalendarDetails buttons", () => {
     const html = await render(CalendarDetails, {
       item: item("Dana", "2027-01-10", "2027-01-10", status),
       role,
+      mine: false,
       busy: false,
     });
     expect(/Approve\s*</.test(html)).toBe(visible);
@@ -120,6 +121,7 @@ describe("CalendarDetails buttons", () => {
     const html = await render(CalendarDetails, {
       item: { ...item("Dana", "2027-01-10", "2027-01-10"), ...extra },
       role: "REQUESTER",
+      mine: false,
       busy: false,
     });
     expect(html.includes(">Reason<")).toBe(visible);

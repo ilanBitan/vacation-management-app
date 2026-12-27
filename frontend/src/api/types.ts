@@ -83,3 +83,13 @@ export type YearCost = {
   remaining: number;
   overBalance: boolean;
 };
+
+export type HistoryEntry = {
+  id: string;
+  action: "CREATED" | "UPDATED" | "CANCELLED" | "APPROVED" | "REJECTED";
+  actor: Employee;
+  createdAt: string;
+  // An edit has the old and new dates, everything else the dates at the time.
+  details:
+    DateRange | { from: DateRange; to: DateRange; reasonChanged: boolean };
+};

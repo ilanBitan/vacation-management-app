@@ -27,6 +27,7 @@ export class HandlerRegistry {
 			"handlers/requests#approve": __cef_handlers_requests.approve,
 			"handlers/requests#cancel": __cef_handlers_requests.cancel,
 			"handlers/requests#create": __cef_handlers_requests.create,
+			"handlers/requests#history": __cef_handlers_requests.history,
 			"handlers/requests#list": __cef_handlers_requests.list,
 			"handlers/requests#mine": __cef_handlers_requests.mine,
 			"handlers/requests#parseDecisionInput": __cef_handlers_requests.parseDecisionInput,

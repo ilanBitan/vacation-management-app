@@ -4,8 +4,14 @@ import { Button } from "@/components/ui/button";
 import { formatDateRange } from "@/lib/dates";
 import StatusBadge from "./StatusBadge.vue";
 
-defineProps<{ item: CalendarItem; role: Role; busy: boolean }>();
-defineEmits<{ approve: []; reject: [] }>();
+defineProps<{
+  item: CalendarItem;
+  role: Role;
+  // Whether the request belongs to the person looking at it.
+  mine: boolean;
+  busy: boolean;
+}>();
+defineEmits<{ approve: []; reject: []; history: [] }>();
 </script>
 
 <template>
@@ -25,14 +31,20 @@ defineEmits<{ approve: []; reject: [] }>();
       </template>
     </dl>
     <!-- Hiding the buttons is convenience; the server checks the role. -->
-    <div
-      v-if="role === 'VALIDATOR' && item.status === 'PENDING'"
-      class="flex justify-end gap-2"
-    >
-      <Button variant="outline" :disabled="busy" @click="$emit('reject')">
-        Reject
+    <div class="flex flex-wrap justify-end gap-2">
+      <Button
+        v-if="mine || role === 'VALIDATOR'"
+        variant="outline"
+        @click="$emit('history')"
+      >
+        History
       </Button>
-      <Button :disabled="busy" @click="$emit('approve')">Approve</Button>
+      <template v-if="role === 'VALIDATOR' && item.status === 'PENDING'">
+        <Button variant="outline" :disabled="busy" @click="$emit('reject')">
+          Reject
+        </Button>
+        <Button :disabled="busy" @click="$emit('approve')">Approve</Button>
+      </template>
     </div>
   </div>
 </template>

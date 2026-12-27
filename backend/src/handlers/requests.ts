@@ -14,6 +14,7 @@ import {
   updateRequest,
   type RequestInput,
 } from "../services/vacationRequestService.js";
+import { getHistory } from "../services/historyService.js";
 import type { RequestFilter } from "../repositories/vacationRequestRepository.js";
 import { isUuid } from "../rules/isUuid.js";
 import {
@@ -215,4 +216,14 @@ export function reject(
   user?: User,
 ): Promise<Response> {
   return decide("REJECTED", input, event, user);
+}
+
+export async function history(
+  _input: unknown,
+  event: CommonEvent,
+  user?: User,
+): Promise<Response> {
+  const id = event.pathParameters?.id ?? "";
+  const entries = await getHistory(requireUser(user), id);
+  return new Response(200, { entries });
 }

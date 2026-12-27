@@ -35,6 +35,7 @@ export const routeAccess = new Map<string, Access>([
   ["handlers/requests#list", "VALIDATOR"],
   ["handlers/requests#approve", "VALIDATOR"],
   ["handlers/requests#reject", "VALIDATOR"],
+  ["handlers/requests#history", "authenticated"],
   ["handlers/users#list", "VALIDATOR"],
   ["handlers/calendar#show", "authenticated"],
   ["handlers/capacity#show", "REQUESTER"],

@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type {
+  HistoryEntry,
   RequestInput,
   RequestPage,
   Status,
@@ -47,4 +48,11 @@ export async function rejectRequest(
   comment: string,
 ): Promise<void> {
   await api.post(`/requests/${id}/reject`, { comment });
+}
+
+export async function fetchHistory(id: string): Promise<HistoryEntry[]> {
+  const { data } = await api.get<{ entries: HistoryEntry[] }>(
+    `/requests/${id}/history`,
+  );
+  return data.entries;
 }

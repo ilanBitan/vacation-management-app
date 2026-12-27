@@ -5,7 +5,11 @@ import { formatDateRange } from "@/lib/dates";
 import StatusBadge from "./StatusBadge.vue";
 
 defineProps<{ items: ReviewItem[]; busy: boolean }>();
-defineEmits<{ approve: [item: ReviewItem]; reject: [item: ReviewItem] }>();
+defineEmits<{
+  approve: [item: ReviewItem];
+  reject: [item: ReviewItem];
+  history: [item: ReviewItem];
+}>();
 </script>
 
 <template>
@@ -42,8 +46,9 @@ defineEmits<{ approve: [item: ReviewItem]; reject: [item: ReviewItem] }>();
           <StatusBadge :status="item.status" />
         </td>
         <td class="py-2 max-md:block max-md:py-1">
-          <div v-if="item.status === 'PENDING'" class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <Button
+              v-if="item.status === 'PENDING'"
               :disabled="busy"
               :aria-label="`Approve request of ${item.employee.name}, ${formatDateRange(item.startDate, item.endDate)}`"
               @click="$emit('approve', item)"
@@ -51,12 +56,20 @@ defineEmits<{ approve: [item: ReviewItem]; reject: [item: ReviewItem] }>();
               Approve
             </Button>
             <Button
+              v-if="item.status === 'PENDING'"
               variant="outline"
               :disabled="busy"
               :aria-label="`Reject request of ${item.employee.name}, ${formatDateRange(item.startDate, item.endDate)}`"
               @click="$emit('reject', item)"
             >
               Reject
+            </Button>
+            <Button
+              variant="outline"
+              :aria-label="`History of ${item.employee.name}, ${formatDateRange(item.startDate, item.endDate)}`"
+              @click="$emit('history', item)"
+            >
+              History
             </Button>
           </div>
         </td>

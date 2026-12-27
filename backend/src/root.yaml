@@ -167,3 +167,14 @@ paths:
           description: Working days and remaining balance per year
         "400":
           description: Invalid dates
+  /requests/:id/history:
+    get:
+      x-handler: handlers/requests#history
+      summary: Timeline of a request (owner or validator)
+      responses:
+        "200":
+          description: Entries, oldest first
+        "403":
+          description: Not the owner or a validator
+        "404":
+          description: Not found

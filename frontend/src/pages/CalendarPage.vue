@@ -7,6 +7,7 @@ import CalendarDetails from "@/components/CalendarDetails.vue";
 import CalendarEntry from "@/components/CalendarEntry.vue";
 import CalendarGrid from "@/components/CalendarGrid.vue";
 import ErrorMessage from "@/components/ErrorMessage.vue";
+import HistoryDialog from "@/components/HistoryDialog.vue";
 import PageState from "@/components/PageState.vue";
 import RejectDialog from "@/components/RejectDialog.vue";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ const { items, loading, error, load } = useCalendarItems();
 const openDay = ref<string | null>(null);
 const selected = ref<CalendarItem | null>(null);
 const rejecting = ref<CalendarItem | null>(null);
+const historyFor = ref<string | null>(null);
 
 const { approving, actionError, confirming, requestApproval, approve } =
   useApproval(reload);
@@ -93,6 +95,11 @@ async function startApproving(item: CalendarItem) {
   selected.value = null;
 }
 
+function showHistory(item: CalendarItem) {
+  selected.value = null;
+  historyFor.value = item.id;
+}
+
 function startRejecting(item: CalendarItem) {
   selected.value = null;
   rejecting.value = item;
@@ -110,7 +117,7 @@ watch(
     if (route.name === "calendar") {
       actionError.value = "";
       openDay.value = selected.value = rejecting.value = null;
-      confirming.value = null;
+      confirming.value = historyFor.value = null;
       void reload();
     }
   },
@@ -220,13 +227,20 @@ watch(
         <CalendarDetails
           :item="selected"
           :role="auth.user.role"
+          :mine="selected.employee.id === auth.user.id"
           :busy="approving"
           @approve="startApproving(selected)"
           @reject="startRejecting(selected)"
+          @history="showHistory(selected)"
         />
       </DialogContent>
     </Dialog>
 
+    <HistoryDialog
+      v-if="historyFor"
+      :request-id="historyFor"
+      @close="historyFor = null"
+    />
     <ApproveDialog
       v-if="confirming"
       :target="confirming.target"
